@@ -72,6 +72,7 @@ public partial class MainWindow : Window
         TgtCharacters.IsChecked = settings.FilterCharacters;
         TgtCharacterNegative.IsChecked = settings.FilterCharacterNegative;
         TgtModel.IsChecked = settings.FilterModel;
+        TgtSeed.IsChecked = settings.FilterSeed;
         FmReveal.Header = $"{PlatformShell.FileManagerName}で表示(_E)";
         TagStatsMenu.InputGesture = new KeyGesture(Key.T, CommandKey);
         FmDelete.InputGesture = OperatingSystem.IsMacOS() ? new KeyGesture(Key.Back, KeyModifiers.Meta) : new KeyGesture(Key.Delete);
@@ -394,6 +395,7 @@ public partial class MainWindow : Window
                 (settings.FilterPrompt && Has(f.NormPrompt, term)) ||
                 (settings.FilterNegative && Has(f.NormNegative, term)) ||
                 (settings.FilterModel && Has(f.NormModel, term)) ||
+                (settings.FilterSeed && f.NormSeed == term) || // 数字の一部が別のシードに当たらないように、全体で比べる
                 (settings.FilterCharacters && Has(f.NormCharPrompts, term)) ||
                 (settings.FilterCharacterNegative && Has(f.NormCharNegatives, term));
             if (!hit) return false;
@@ -419,7 +421,8 @@ public partial class MainWindow : Window
         // 検索対象が1つも無いと何もヒットしなくなるので、最後の1つは外せないようにする
         bool any = TgtFileName.IsChecked == true || TgtPrompt.IsChecked == true ||
                    TgtNegative.IsChecked == true || TgtCharacters.IsChecked == true ||
-                   TgtCharacterNegative.IsChecked == true || TgtModel.IsChecked == true;
+                   TgtCharacterNegative.IsChecked == true || TgtModel.IsChecked == true ||
+                   TgtSeed.IsChecked == true;
         if (!any && sender is CheckBox cb)
         {
             cb.IsChecked = true;
@@ -432,6 +435,7 @@ public partial class MainWindow : Window
         settings.FilterCharacters = TgtCharacters.IsChecked == true;
         settings.FilterCharacterNegative = TgtCharacterNegative.IsChecked == true;
         settings.FilterModel = TgtModel.IsChecked == true;
+        settings.FilterSeed = TgtSeed.IsChecked == true;
         settings.Save();
 
         RefreshView();
