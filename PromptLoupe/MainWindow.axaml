@@ -264,6 +264,7 @@
                             <CheckBox x:Name="TgtCharacters" Content="キャラクター別プロンプト" IsCheckedChanged="FilterTarget_Changed" />
                             <CheckBox x:Name="TgtCharacterNegative" Content="キャラクター別ネガティブ" IsCheckedChanged="FilterTarget_Changed" />
                             <CheckBox x:Name="TgtModel" Content="モデル名" IsCheckedChanged="FilterTarget_Changed" />
+                            <CheckBox x:Name="TgtSeed" Content="シード値(完全一致)" IsCheckedChanged="FilterTarget_Changed" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>

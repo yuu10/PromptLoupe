@@ -54,7 +54,7 @@ public sealed class FileItem : INotifyPropertyChanged
         set
         {
             meta = value;
-            normPrompt = normNegative = normModel = normCharPrompts = normCharNegatives = null;
+            normPrompt = normNegative = normModel = normCharPrompts = normCharNegatives = normSeed = null;
             promptTags = negativeTags = charTags = null;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Summary)));
         }
@@ -62,7 +62,10 @@ public sealed class FileItem : INotifyPropertyChanged
 
     // ───────── 絞り込み用の正規化済み文字列(初回の検索時に1度だけ作って保持する) ─────────
 
-    string? normName, normPrompt, normNegative, normModel, normCharPrompts, normCharNegatives;
+    string? normName, normPrompt, normNegative, normModel, normCharPrompts, normCharNegatives, normSeed;
+
+    /// <summary>シード値。絞り込みでは、部分一致ではなく全体が同じかで比べる。</summary>
+    public string NormSeed => normSeed ??= PromptText.Normalize(Meta?.Seed).Trim();
 
     public string NormName => normName ??= PromptText.Normalize(Display);
     public string NormPrompt => normPrompt ??= PromptText.Normalize(Meta?.Prompt);
