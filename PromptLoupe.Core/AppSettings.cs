@@ -59,6 +59,9 @@ public sealed class AppSettings
     /// <summary>絞り込み欄の上に、開いているフォルダのパス(パンくず)を表示する。</summary>
     public bool ShowPathBar { get; set; } = true;
 
+    /// <summary>左パネルにフォルダツリーを表示する(パスの欄の入力中に出すツリーは、これに関係なく使える)。</summary>
+    public bool ShowFolderTree { get; set; } = false;
+
     /// <summary>左パネルのフォルダツリーを最小化している。</summary>
     public bool FolderTreeCollapsed { get; set; } = false;
 

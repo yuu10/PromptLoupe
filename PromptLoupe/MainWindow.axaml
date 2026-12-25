@@ -237,9 +237,12 @@
                 <MenuItem Header="全画面表示(_F)" InputGesture="F11" Click="Fullscreen_Click" />
                 <MenuItem x:Name="GridMenu" Header="サムネイルのグリッド表示(_G)" ToggleType="CheckBox" InputGesture="G"
                           Click="Grid_Click" />
-                <MenuItem x:Name="LeftPanelMenu" Header="左のパネル(フォルダと一覧)をピン止め(_L)" ToggleType="CheckBox"
+                <MenuItem x:Name="LeftPanelMenu" Header="左のパネル(一覧)をピン止め(_L)" ToggleType="CheckBox"
                           Click="LeftPanel_Click"
                           ToolTip.Tip="オフのときは隠れていて、画面の左端にポインターを乗せると出ます" />
+                <MenuItem x:Name="FolderTreeMenuItem" Header="左のパネルにフォルダツリーを表示(_O)" ToggleType="CheckBox"
+                          Click="ShowFolderTree_Click"
+                          ToolTip.Tip="オフのときは、左のパネル全体を画像の一覧に使います(パスの欄のクリックで出るツリーは、オフでも使えます)" />
                 <MenuItem x:Name="InfoPanelMenu" Header="右のパネル(プロンプトなど)をピン止め(_P)" ToggleType="CheckBox"
                           Click="InfoPanel_Click"
                           ToolTip.Tip="オフのときは隠れていて、画面の右端にポインターを乗せると出ます" />
@@ -402,8 +405,8 @@
             <Border x:Name="LeftPane" Grid.Column="0" Classes="pane" ZIndex="10">
                 <Grid x:Name="LeftPanel" RowDefinitions="Auto,250,8,Auto,*">
                     <!-- フォルダツリーの見出し(クリックで最小化)と、サブフォルダの読み込みの深さ -->
-                    <Grid Grid.Row="0" Margin="10,2,6,4" ColumnDefinitions="*,Auto,Auto,Auto">
-                        <Button Classes="toggle" Click="FolderTree_Toggle" ToolTip.Tip="クリックで最小化 / 展開">
+                    <Grid x:Name="FolderTreeHeader" Grid.Row="0" Margin="10,2,6,4" ColumnDefinitions="*,Auto,Auto,Auto">
+                        <Button x:Name="FolderTreeToggle" Classes="toggle" Click="FolderTree_Toggle" ToolTip.Tip="クリックで最小化 / 展開">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="FolderTreeArrow" Text="▾" Classes="header" Width="16" />
                                 <TextBlock Text="フォルダ" Classes="header" />

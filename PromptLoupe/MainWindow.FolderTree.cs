@@ -54,7 +54,8 @@ public partial class MainWindow
         SelectDepthBox();
         suppressDepthChange = false;
         mainTree = new TreeState(FolderTree);
-        RebuildTree(mainTree);
+        FolderTreeMenuItem.IsChecked = settings.ShowFolderTree;
+        if (settings.ShowFolderTree) RebuildTree(mainTree);
     }
 
     // ───── 根(よく使う場所とドライブ) ─────
@@ -391,9 +392,36 @@ public partial class MainWindow
         if (currentFolder != null) SyncFolderTree(mainTree, currentFolder);
     }
 
-    // ───── 最小化・高さ ─────
+    // ───── 表示のオン・オフ、最小化・高さ ─────
 
     RowDefinition FolderTreeRow => LeftPanel.RowDefinitions[1];
+
+    /// <summary>左パネルのツリーの表示を切り替える。オフのあいだはツリーを読まないので、オンにしたときに作り直す。</summary>
+    void ShowFolderTree_Click(object? sender, RoutedEventArgs e)
+    {
+        settings.ShowFolderTree = !settings.ShowFolderTree;
+        FolderTreeMenuItem.IsChecked = settings.ShowFolderTree;
+        // 最小化したままだと、オンにしてもツリーが出ない
+        if (settings.ShowFolderTree) settings.FolderTreeCollapsed = false;
+        settings.Save();
+        ApplyFolderTreeLayout();
+        if (settings.ShowFolderTree)
+        {
+            RebuildTree(mainTree);
+            if (currentFolder != null) SyncFolderTree(mainTree, currentFolder);
+        }
+        else
+        {
+            // 読み込みの途中ならやめる
+            mainTree.BuildSeq++;
+            mainTree.SyncSeq++;
+            // ツリーにフォーカスがあったときは、一覧に移す(キー操作が効かなくならないように)
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (FocusManager?.GetFocusedElement() == null) FocusSelectedListItem();
+            });
+        }
+    }
 
     void FolderTree_Toggle(object? sender, RoutedEventArgs e)
     {
@@ -404,7 +432,14 @@ public partial class MainWindow
 
     void ApplyFolderTreeLayout()
     {
-        bool collapsed = settings.FolderTreeCollapsed;
+        bool show = settings.ShowFolderTree;
+        // ツリーを出さないときは、見出しも隠して「サブフォルダ」の欄を左に詰める(ピンは右端のまま)
+        FolderTreeToggle.IsVisible = show;
+        FolderTreeHeader.ColumnDefinitions[0].Width = show ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        FolderTreeHeader.ColumnDefinitions[2].Width = show ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        TreeDepthBox.HorizontalAlignment = show ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+
+        bool collapsed = !show || settings.FolderTreeCollapsed;
         FolderTreeArrow.Text = collapsed ? "▸" : "▾";
         FolderTreeBox.IsVisible = FolderTreeSplitter.IsVisible = !collapsed;
         FolderTreeRow.Height = collapsed ? new GridLength(0) : new GridLength(Math.Max(80, settings.FolderTreeHeight));
