@@ -44,15 +44,12 @@ public partial class MainWindow
 
     TreeState mainTree = null!;
     bool syncingTree;  // コードでツリーの選択を変えているあいだは、フォルダを開かない
-    bool suppressDepthChange = true;
 
     void SetupFolderTree()
     {
         FtReveal.Header = $"{PlatformShell.FileManagerName}で表示(_E)";
         FolderTree.AddHandler(PointerPressedEvent, FolderTree_PointerPressed, RoutingStrategies.Tunnel);
         ApplyFolderTreeLayout();
-        SelectDepthBox();
-        suppressDepthChange = false;
         mainTree = new TreeState(FolderTree);
         FolderTreeMenuItem.IsChecked = settings.ShowFolderTree;
         if (settings.ShowFolderTree) RebuildTree(mainTree);
@@ -433,11 +430,10 @@ public partial class MainWindow
     void ApplyFolderTreeLayout()
     {
         bool show = settings.ShowFolderTree;
-        // ツリーを出さないときは、見出しも隠して「サブフォルダ」の欄を左に詰める(ピンは右端のまま)
-        FolderTreeToggle.IsVisible = show;
-        FolderTreeHeader.ColumnDefinitions[0].Width = show ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        FolderTreeHeader.ColumnDefinitions[2].Width = show ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
-        TreeDepthBox.HorizontalAlignment = show ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        // ツリーを出さないときは、見出しの行ごと隠して、ピンを一覧の右上に重ねる(右端のスクロールバーは避ける)
+        FolderTreeHeader.IsVisible = show;
+        LeftPin.Classes.Set("onlist", !show);
+        LeftPin.Margin = show ? new Thickness(0, 4, 6, 0) : new Thickness(0, 4, 18, 0);
 
         bool collapsed = !show || settings.FolderTreeCollapsed;
         FolderTreeArrow.Text = collapsed ? "▸" : "▾";
@@ -450,23 +446,5 @@ public partial class MainWindow
     {
         settings.FolderTreeHeight = Math.Round(FolderTreeRow.ActualHeight);
         settings.Save();
-    }
-
-    // ───── サブフォルダの読み込みの深さ(メニューと同じ設定) ─────
-
-    void SelectDepthBox()
-    {
-        bool prev = suppressDepthChange;
-        suppressDepthChange = true;
-        TreeDepthBox.SelectedItem = TreeDepthBox.Items.OfType<ComboBoxItem>()
-            .FirstOrDefault(i => i.Tag?.ToString() == settings.SubfolderDepth.ToString());
-        suppressDepthChange = prev;
-    }
-
-    void TreeDepth_Changed(object? sender, SelectionChangedEventArgs e)
-    {
-        if (suppressDepthChange) return;
-        if (TreeDepthBox.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out int depth))
-            SetSubfolderDepth(depth);
     }
 }

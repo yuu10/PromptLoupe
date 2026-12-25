@@ -69,7 +69,8 @@ public partial class MainWindow
         {
             pressedPointer = e.Pointer;
             foreach (var p in new[] { leftPane, rightPane })
-                if (p.Open && e.Source is Visual v && v != p.Pane && !p.Pane.IsVisualAncestorOf(v) && !HasOpenPopup(p))
+                if (p.Open && e.Source is Visual v && v != p.Pane && !p.Pane.IsVisualAncestorOf(v) && !HasOpenPopup(p)
+                    && !(p == leftPane && (v == SortBar || SortBar.IsVisualAncestorOf(v))))
                     ClosePane(p);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
 
@@ -195,7 +196,8 @@ public partial class MainWindow
     }
 
     bool HoldsOpen(EdgePane p) =>
-        p.Touched || p.Pane.IsPointerOver || p.Edge.IsPointerOver || draggingOut || HasGrab(p) || HasOpenPopup(p);
+        p.Touched || p.Pane.IsPointerOver || p.Edge.IsPointerOver || draggingOut || HasGrab(p) || HasOpenPopup(p)
+        || p == leftPane && SortBar.IsPointerOver; // 上の「並び替え」を使うあいだは、並びが変わるのを見られるように一覧を残す
 
     /// <summary>
     /// パネルの中のもの(スクロールバー・ツリーと一覧の境目・文字の選択など)をつかんでドラッグしているか。
@@ -204,8 +206,8 @@ public partial class MainWindow
     bool HasGrab(EdgePane p) =>
         pressedPointer?.Captured is Visual v && (v == p.Pane || p.Pane.IsVisualAncestorOf(v));
 
-    /// <summary>パネルの中のドロップダウンや右クリックメニューを開いているか(ポインターがパネルの外に出ても、隠さない)。</summary>
-    static bool HasOpenPopup(EdgePane p) => p.Pane.GetVisualDescendants().OfType<Control>().Any(c =>
+    /// <summary>パネルの中のドロップダウンや右クリックメニュー(左は、上の「並び替え」も)を開いているか(ポインターがパネルの外に出ても、隠さない)。</summary>
+    bool HasOpenPopup(EdgePane p) => p == leftPane && SortBox.IsDropDownOpen || p.Pane.GetVisualDescendants().OfType<Control>().Any(c =>
         c is ComboBox { IsDropDownOpen: true } || c.ContextMenu is { IsOpen: true } || c.ContextFlyout is { IsOpen: true });
 
     void OpenPane(EdgePane p)
@@ -225,7 +227,7 @@ public partial class MainWindow
         LeavePaneFocus(p);
     }
 
-    /// <summary>隠したパネルの中(並び替えの欄など)にフォーカスが残っていたら、一覧に移す。見えない欄をキーで動かさないため。</summary>
+    /// <summary>隠したパネルの中(フォルダツリーなど)にフォーカスが残っていたら、一覧に移す。見えない欄をキーで動かさないため。</summary>
     void LeavePaneFocus(EdgePane p)
     {
         if (p.Pane.IsKeyboardFocusWithin && !FileList.IsKeyboardFocusWithin) FocusSelectedListItem();

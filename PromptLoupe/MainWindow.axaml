@@ -218,6 +218,11 @@
             <Setter Property="Fill" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
             <Setter Property="RenderTransform" Value="none" />
         </Style>
+        <!-- 左の一覧の右上に重ねるときのピン(下のファイル名と混ざらないように、地の色を付ける) -->
+        <Style Selector="ToggleButton.pin.onlist /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
         <Style Selector="TreeViewItem">
             <Setter Property="MinHeight" Value="26" />
         </Style>
@@ -304,7 +309,7 @@
 
 
         <!-- ───── フォルダのパス(パンくず。クリックで移動、空いたところをクリックで手入力)。設定で隠せる ───── -->
-        <Grid x:Name="PathRow" Grid.Row="1" Margin="6,6,10,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <Grid x:Name="PathRow" Grid.Row="1" Margin="6,6,10,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto">
             <Button x:Name="BackButton" Classes="nav" Content="←" Click="Back_Click" IsEnabled="False" />
             <Button x:Name="ForwardButton" Grid.Column="1" Classes="nav" Content="→" Click="Forward_Click" IsEnabled="False" />
             <Button x:Name="UpButton" Grid.Column="2" Classes="nav" Content="↑" Click="Up_Click" IsEnabled="False" />
@@ -350,13 +355,39 @@
                     </Border>
                 </Popup>
             </Panel>
-            <Button Grid.Column="5" Content="参照..." Margin="6,0,0,0" Click="OpenFolder_Click"
+            <TextBlock Grid.Column="5" Text="サブフォルダ" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="12,0,6,0" />
+            <ComboBox x:Name="DepthBox" Grid.Column="6" Width="112" SelectionChanged="Depth_Changed"
+                      ToolTip.Tip="フォルダを開いたとき、その中のフォルダの画像も一覧に入れるか(メニューの「設定 → サブフォルダの読み込み」と同じ)">
+                <ComboBoxItem Content="含めない" Tag="0" />
+                <ComboBoxItem Content="1階層まで" Tag="1" />
+                <ComboBoxItem Content="2階層まで" Tag="2" />
+                <ComboBoxItem Content="3階層まで" Tag="3" />
+                <ComboBoxItem Content="無制限" Tag="-1" />
+            </ComboBox>
+            <Button Grid.Column="7" Content="参照..." Margin="6,0,0,0" Click="OpenFolder_Click"
                     ToolTip.Tip="フォルダを選んで開く" />
         </Grid>
 
-        <!-- ───── 絞り込み(ウィンドウの右端まで伸ばす) ───── -->
-        <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,*,Auto,Auto">
-            <Button x:Name="FilterTargetButton" Grid.Column="0" Content="検索対象 ▾" Margin="0,0,8,0"
+        <!-- ───── 並び替えと絞り込み(ウィンドウの右端まで伸ばす) ───── -->
+        <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+            <!-- 並び替え。左の一覧のすぐ上に置く(一覧とグリッドで共通。左のパネルを隠していても使える) -->
+            <StackPanel x:Name="SortBar" Orientation="Horizontal" Background="Transparent" Margin="0,0,14,0">
+                <ComboBox x:Name="SortBox" Width="126" SelectedIndex="0" SelectionChanged="Sort_Changed"
+                          ToolTip.Tip="並び替えの基準(一覧やグリッドの右クリックでも変えられます)">
+                    <ComboBoxItem Content="ファイル名" Tag="Name" />
+                    <ComboBoxItem Content="更新日時" Tag="Modified" />
+                    <ComboBoxItem Content="撮影日時" Tag="DateTaken" />
+                    <ComboBoxItem Content="サイズ" Tag="Size" />
+                    <ComboBoxItem Content="モデル" Tag="Model" />
+                    <ComboBoxItem Content="サンプラー" Tag="Sampler" />
+                    <ComboBoxItem Content="ステップ数" Tag="Steps" />
+                    <ComboBoxItem Content="CFG" Tag="Cfg" />
+                </ComboBox>
+                <ToggleButton x:Name="DescBox" Content="▲" Width="34" Padding="0" Margin="4,0,0,0" VerticalAlignment="Stretch"
+                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                              IsCheckedChanged="Sort_Changed" />
+            </StackPanel>
+            <Button x:Name="FilterTargetButton" Grid.Column="1" Content="検索対象 ▾" Margin="0,0,8,0"
                     ToolTip.Tip="絞り込みで検索する項目を選択">
                 <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedLeft">
@@ -372,16 +403,16 @@
                     </Flyout>
                 </Button.Flyout>
             </Button>
-            <TextBox x:Name="FilterBox" Grid.Column="1" Classes="clearButton"
+            <TextBox x:Name="FilterBox" Grid.Column="2" Classes="clearButton"
                      Watermark="語句をカンマ区切りで入力(例: blue hair, 1girl)"
                      ToolTip.Tip="語句をカンマ( , )で区切ると、すべてを含む画像だけを表示します(AND)。&#10;例: blue hair, 1girl&#10;スペースと _ は同じ扱いです(hatsune miku = hatsune_miku)。&#10;検索する項目は左の「検索対象」ボタンで変更できます。"
                      TextChanged="Filter_Changed" />
             <!-- グリッド表示の大きさ(グリッド表示のときだけ出す)と、切り替え -->
-            <Slider x:Name="GridSizeSlider" Grid.Column="2" Width="130" Margin="12,-10,2,-10" VerticalAlignment="Center"
+            <Slider x:Name="GridSizeSlider" Grid.Column="3" Width="130" Margin="12,-10,2,-10" VerticalAlignment="Center"
                     Minimum="100" Maximum="320" TickFrequency="20" IsSnapToTickEnabled="True" SmallChange="20" LargeChange="40"
                     IsVisible="False" ValueChanged="GridSize_Changed"
                     ToolTip.Tip="サムネイルの大きさ(グリッドの上で Ctrl+ホイールでも変えられます)" />
-            <ToggleButton x:Name="GridButton" Grid.Column="3" Margin="8,0,0,0" Click="Grid_Click"
+            <ToggleButton x:Name="GridButton" Grid.Column="4" Margin="8,0,0,0" Click="Grid_Click"
                           ToolTip.Tip="中央を、サムネイルのグリッドと画像1枚で切り替え(G)">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <Path Width="13" Height="13" VerticalAlignment="Center" Stretch="None"
@@ -401,32 +432,24 @@
                 <ColumnDefinition Width="390" MinWidth="240" />
             </Grid.ColumnDefinitions>
 
-            <!-- ───── 左: フォルダツリー・並び替え・一覧 ───── -->
+            <!-- ───── 左: フォルダツリー・一覧 ───── -->
             <Border x:Name="LeftPane" Grid.Column="0" Classes="pane" ZIndex="10">
-                <Grid x:Name="LeftPanel" RowDefinitions="Auto,250,8,Auto,*">
-                    <!-- フォルダツリーの見出し(クリックで最小化)と、サブフォルダの読み込みの深さ -->
-                    <Grid x:Name="FolderTreeHeader" Grid.Row="0" Margin="10,2,6,4" ColumnDefinitions="*,Auto,Auto,Auto">
-                        <Button x:Name="FolderTreeToggle" Classes="toggle" Click="FolderTree_Toggle" ToolTip.Tip="クリックで最小化 / 展開">
+                <Grid x:Name="LeftPanel" RowDefinitions="Auto,250,8,*">
+                    <!-- フォルダツリーの見出し(クリックで最小化)。ツリーを出さないときは隠す -->
+                    <Grid x:Name="FolderTreeHeader" Grid.Row="0" Margin="10,2,6,4" MinHeight="28">
+                        <Button x:Name="FolderTreeToggle" Classes="toggle" Click="FolderTree_Toggle" VerticalAlignment="Center"
+                                ToolTip.Tip="クリックで最小化 / 展開">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="FolderTreeArrow" Text="▾" Classes="header" Width="16" />
                                 <TextBlock Text="フォルダ" Classes="header" />
                             </StackPanel>
                         </Button>
-                        <TextBlock Grid.Column="1" Text="サブフォルダ" Classes="muted" FontSize="12"
-                                   VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <ComboBox x:Name="TreeDepthBox" Grid.Column="2" FontSize="12" MinWidth="110"
-                                  SelectionChanged="TreeDepth_Changed"
-                                  ToolTip.Tip="フォルダを開いたとき、その中のフォルダの画像も一覧に入れるか(メニューの「設定 → サブフォルダの読み込み」と同じ)">
-                            <ComboBoxItem Content="含めない" Tag="0" />
-                            <ComboBoxItem Content="1階層まで" Tag="1" />
-                            <ComboBoxItem Content="2階層まで" Tag="2" />
-                            <ComboBoxItem Content="3階層まで" Tag="3" />
-                            <ComboBoxItem Content="無制限" Tag="-1" />
-                        </ComboBox>
-                        <ToggleButton x:Name="LeftPin" Grid.Column="3" Margin="4,0,0,0" Classes="pin" Click="LeftPanel_Click">
-                            <Path Width="12" Height="14" Stretch="None" Data="M 3,0.5 H 9 M 4,0.5 V 5.5 L 1.5,8.5 H 10.5 L 8,5.5 V 0.5 M 6,8.5 V 13.5" />
-                        </ToggleButton>
                     </Grid>
+                    <!-- ピン。1行を使わないように、右上に重ねる(ツリーを出しているときは見出しの行、出していないときは一覧の右上) -->
+                    <ToggleButton x:Name="LeftPin" Grid.Row="0" Grid.RowSpan="4" ZIndex="1" Classes="pin" Click="LeftPanel_Click"
+                                  HorizontalAlignment="Right" VerticalAlignment="Top">
+                        <Path Width="12" Height="14" Stretch="None" Data="M 3,0.5 H 9 M 4,0.5 V 5.5 L 1.5,8.5 H 10.5 L 8,5.5 V 0.5 M 6,8.5 V 13.5" />
+                    </ToggleButton>
                     <Border x:Name="FolderTreeBox" Grid.Row="1" Margin="6,0,6,0" CornerRadius="6" ClipToBounds="True"
                             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
                         <TreeView x:Name="FolderTree" Background="Transparent" SelectionMode="Single"
@@ -444,25 +467,7 @@
                     <GridSplitter x:Name="FolderTreeSplitter" Grid.Row="2" ResizeDirection="Rows" Background="Transparent"
                                   DragCompleted="FolderTreeSplitter_DragCompleted" />
 
-                    <Grid Grid.Row="3" Margin="10,2,10,8" ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Text="並び替え" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <ComboBox x:Name="SortBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0"
-                                  SelectionChanged="Sort_Changed">
-                            <ComboBoxItem Content="ファイル名" Tag="Name" />
-                            <ComboBoxItem Content="更新日時" Tag="Modified" />
-                            <ComboBoxItem Content="撮影日時" Tag="DateTaken" />
-                            <ComboBoxItem Content="サイズ" Tag="Size" />
-                            <ComboBoxItem Content="モデル" Tag="Model" />
-                            <ComboBoxItem Content="サンプラー" Tag="Sampler" />
-                            <ComboBoxItem Content="ステップ数" Tag="Steps" />
-                            <ComboBoxItem Content="CFG" Tag="Cfg" />
-                        </ComboBox>
-                        <ToggleButton x:Name="DescBox" Grid.Column="2" Content="▲ 昇順" MinWidth="76" Margin="6,0,0,0"
-                                      ToolTip.Tip="クリックで昇順(▲)と降順(▼)を切り替え"
-                                      IsCheckedChanged="Sort_Changed" />
-                    </Grid>
-
-                    <ListBox x:Name="FileList" Grid.Row="4" SelectionMode="Multiple"
+                    <ListBox x:Name="FileList" Grid.Row="3" SelectionMode="Multiple"
                              SelectionChanged="FileList_SelectionChanged"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              Background="Transparent">
@@ -472,6 +477,9 @@
                                 <MenuItem x:Name="FmReveal" Header="ファイルマネージャーで表示(_E)" Click="FileOp_Reveal" />
                                 <MenuItem x:Name="FmGoToFolder" Header="画像のあるフォルダへ移動(_G)" Click="FileOp_GoToFolder"
                                           ToolTip.Tip="この画像が入っているフォルダを開きます(サブフォルダを読み込んでいるとき)" />
+                                <Separator />
+                                <!-- 中身は SortBox と同じ基準と、昇順・降順(コードで作る) -->
+                                <MenuItem x:Name="FmSort" Header="並び替え(_S)" />
                                 <Separator />
                                 <MenuItem x:Name="FmCut" Header="切り取り(_T)" Click="FileOp_Cut" />
                                 <MenuItem x:Name="FmCopy" Header="コピー(_C)" Click="FileOp_Copy" />
