@@ -46,7 +46,7 @@ public partial class MainWindow
             forwardStack.Clear();
         }
         UpdatePathBar();
-        SyncFolderTree(mainTree, folder);
+        if (settings.ShowFolderTree) SyncFolderTree(mainTree, folder);
     }
 
     /// <summary>パンくずと、戻る・進む・上へのボタンを、いまのフォルダに合わせる。</summary>
