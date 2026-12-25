@@ -52,6 +52,36 @@ public static class FileChanges
         return results;
     }
 
+    /// <summary>
+    /// 新しくできた(または名前が変わって現れた)パスから、一覧に加える候補の画像を選ぶ。重複は除く。
+    /// フォルダなら(フォルダごと移動してきたとき)、その中の画像を候補にする。
+    /// サブフォルダを読み込む深さ(depth: 0 = 直下のみ、負数 = 無制限)より深いところの画像は除く。
+    /// </summary>
+    /// <param name="imagesIn">フォルダの中の画像を、指定した深さまで列挙する(フォルダでなければ空を返す)</param>
+    public static List<string> Added(IEnumerable<string> paths, string root, int depth,
+        Func<string, bool> isImageFile, Func<string, int, IEnumerable<string>> imagesIn, StringComparison comparison)
+    {
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.FromComparison(comparison));
+        foreach (var path in paths)
+        {
+            var parts = FolderPath.RelativeParts(root, path, comparison);
+            if (parts == null || parts.Length == 0) continue; // フォルダの外か、フォルダそのもの
+
+            int level = parts.Length - 1; // 直下のファイルなら 0
+            if (isImageFile(path))
+            {
+                if ((depth < 0 || level <= depth) && seen.Add(path)) results.Add(path);
+                continue;
+            }
+            // フォルダの中のファイルは、1 つ深い
+            if (depth >= 0 && level + 1 > depth) continue;
+            foreach (var f in imagesIn(path, depth < 0 ? -1 : depth - level - 1))
+                if (seen.Add(f)) results.Add(f);
+        }
+        return results;
+    }
+
     /// <summary>path が dir そのものか、その中にあるか。中にあるときは、dir からの相対パスを rest に入れる。</summary>
     static bool Under(string path, string dir, StringComparison comparison, out string rest)
     {

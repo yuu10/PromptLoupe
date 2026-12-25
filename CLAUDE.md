@@ -34,7 +34,8 @@ C# / Avalonia 11.3 / .NET 10。バージョンは `PromptLoupe/PromptLoupe.cspro
 | `MainWindow.Fullscreen.cs` | 全画面(F11 / Esc) |
 | `MainWindow.PathBar.cs` | フォルダのパスの欄(パンくず・手入力・戻る進む履歴)。`OpenFolder` の最初で `OnFolderChanging` を呼ぶ |
 | `MainWindow.FolderTree.cs` | フォルダツリー(左パネルの上)。ツリーにフォーカスがあるときはファイル操作のキーを働かせない |
-| `MainWindow.Watcher.cs` | 開いているフォルダの見張り(`FileSystemWatcher`)。新しく増えた画像は一覧に加えない(仕様) |
+| `MainWindow.Watcher.cs` | 開いているフォルダの見張り(`FileSystemWatcher`) |
+| `MainWindow.Reload.cs` | 増えた画像を一覧に加える(`AutoAddImages`。既定はオン。表示中の画像は変えない)、再読み込み(F5・⟳。変わった画像だけを反映) |
 | `MainWindow.Tags.cs` / `TagDictionary.cs`(Core) | タグの色分け、Danbooru 辞書の読み込み |
 | `MainWindow.TagStats.cs` / `TagStatsWindow` | タグの集計 |
 | `RenameWindow` / `HelpWindow`(`Help.txt`) / `LicenseWindow` / `MessageDialog.cs` | 名前の変更、使い方(機能を変えたら `Help.txt` も直す)、ライセンス表示、MessageBox の代わり |

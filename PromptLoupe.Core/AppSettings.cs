@@ -11,6 +11,9 @@ public sealed class AppSettings
     /// <summary>サブフォルダを読み込む深さ。0 = 含めない、1〜3 = その階層まで、-1 = 無制限。</summary>
     public int SubfolderDepth { get; set; } = 0;
 
+    /// <summary>開いているフォルダに新しく増えた画像を、自動で一覧に加える(表示中の画像は変えない)。</summary>
+    public bool AutoAddImages { get; set; } = true;
+
     /// <summary>画像を切り替えたときの表示方式。false = フィット、true = 等倍(100%)。</summary>
     public bool ActualSizeMode { get; set; } = false;
 

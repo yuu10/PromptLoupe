@@ -3,12 +3,13 @@ using Avalonia.Threading;
 namespace PromptLoupe;
 
 // 開いているフォルダの見張り。ほかのアプリで画像が移動・削除・名前変更されたら、一覧に反映する
-// (ファイルマネージャーで消したり名前を変えたりしたとき)。WPF 版の MainWindow.Watcher.cs と同じ。
-// 新しく増えた画像は一覧に加えない(フォルダを開き直すと出る)。読み替えは FileChanges(Core)が行う。
+// (ファイルマネージャーで消したり名前を変えたりしたとき)。読み替えは FileChanges(Core)が行う。
+// 新しく増えた画像も、設定(AutoAddImages)がオンなら一覧に加える(加えるところと再読み込みは MainWindow.Reload.cs)。
 public partial class MainWindow
 {
     FileSystemWatcher? watcher;
     readonly List<FileChanges.Change> pendingChanges = new();
+    readonly List<string> pendingAdded = new(); // 新しくできた、または名前が変わって現れたパス(pendingChanges でロックする)
     int changeSeq; // 通知のたびに増やす。待っている間に次の通知が来たら、前の待ちは何もしない
 
     static StringComparison PathComparison =>
@@ -27,7 +28,17 @@ public partial class MainWindow
                 InternalBufferSize = 64 * 1024, // まとめて動かしたときに、通知があふれにくくする
             };
             w.Deleted += (_, e) => Enqueue(new FileChanges.Change(e.FullPath, null));
-            w.Renamed += (_, e) => Enqueue(new FileChanges.Change(e.OldFullPath, e.FullPath));
+            w.Renamed += (_, e) => Enqueue(new FileChanges.Change(e.OldFullPath, e.FullPath), e.FullPath);
+            w.Created += (_, e) => Enqueue(null, e.FullPath);
+            w.Error += (_, e) =>
+            {
+                // 一度に大量に増えて通知があふれた。取りこぼしがあるので、フォルダを読み直して合わせる
+                if (e.GetException() is not InternalBufferOverflowException) return;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (watcher == w && settings.AutoAddImages) ReloadFolder();
+                });
+            };
             w.EnableRaisingEvents = true;
             watcher = w;
         }
@@ -41,13 +52,21 @@ public partial class MainWindow
     {
         watcher?.Dispose();
         watcher = null;
-        lock (pendingChanges) pendingChanges.Clear();
+        lock (pendingChanges)
+        {
+            pendingChanges.Clear();
+            pendingAdded.Clear();
+        }
     }
 
     /// <summary>通知をためて、少し待ってからまとめて反映する(まとめて動かしたときに、1件ずつ反映しない)。</summary>
-    void Enqueue(FileChanges.Change change)
+    void Enqueue(FileChanges.Change? change, string? added = null)
     {
-        lock (pendingChanges) pendingChanges.Add(change);
+        lock (pendingChanges)
+        {
+            if (change is { } c) pendingChanges.Add(c);
+            if (added != null) pendingAdded.Add(added);
+        }
         int seq = Interlocked.Increment(ref changeSeq);
         _ = Task.Delay(300).ContinueWith(_ =>
         {
@@ -57,13 +76,25 @@ public partial class MainWindow
 
     void ApplyFileChanges()
     {
+        if (folderLoading) return; // 一覧ができてから(EndFolderLoading)反映する
         List<FileChanges.Change> changes;
+        List<string> added;
         lock (pendingChanges)
         {
             changes = pendingChanges.ToList();
+            added = pendingAdded.ToList();
             pendingChanges.Clear();
+            pendingAdded.Clear();
         }
-        if (currentFolder == null || changes.Count == 0) return;
+        if (currentFolder == null || currentIsArchive) return;
+        ApplyRemovedAndRenamed(changes, currentFolder);
+        if (settings.AutoAddImages) FindAddedImages(added);
+    }
+
+    /// <summary>移動・削除・名前の変更を、一覧に反映する。</summary>
+    void ApplyRemovedAndRenamed(List<FileChanges.Change> changes, string folder)
+    {
+        if (changes.Count == 0) return;
 
         var results = FileChanges.Map(items.Select(f => f.Path).ToList(), changes,
             File.Exists, IsImage, PathComparison);
@@ -87,7 +118,7 @@ public partial class MainWindow
             // 名前が変わった項目を差し替える(メタデータは読み直さずに引き継ぐ)
             int idx = items.IndexOf(item);
             if (idx < 0) continue;
-            var replacement = new FileItem(r.NewPath, currentFolder) { Meta = item.Meta };
+            var replacement = new FileItem(r.NewPath, folder) { Meta = item.Meta };
             bool wasCurrent = currentItem == item;
             items[idx] = replacement;
             int shownIdx = shown.IndexOf(item);

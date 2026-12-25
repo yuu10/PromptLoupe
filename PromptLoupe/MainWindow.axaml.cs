@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         ConfirmDeleteMenu.IsChecked = settings.ConfirmDelete;
         TagColorMenu.IsChecked = settings.ColorTags;
         ShowGpsMenu.IsChecked = settings.ShowGps;
+        AutoAddMenu.IsChecked = settings.AutoAddImages;
         TgtFileName.IsChecked = settings.FilterFileName;
         TgtPrompt.IsChecked = settings.FilterPrompt;
         TgtNegative.IsChecked = settings.FilterNegative;
@@ -237,6 +238,11 @@ public partial class MainWindow : Window
         folderNote = "";
         OnFolderChanging(previousFolder, folder); // 移動の履歴、パスの欄、フォルダツリー
         int depth = settings.SubfolderDepth;
+        folderLoading = true;
+        ClearWaiting();
+        // 見張りは、一覧を作る前に始める(読み込んでいる間に増えた画像も拾うため)。通知の反映は、一覧ができてから
+        if (isArchive) StopWatcher();
+        else StartWatcher(folder, depth);
         Status.Text = isArchive ? "書庫を読み込み中…" : "フォルダを読み込み中…";
 
         List<FileItem> files;
@@ -262,6 +268,8 @@ public partial class MainWindow : Window
         {
             if (seq == folderSeq)
             {
+                StopWatcher();
+                EndFolderLoading();
                 SetItems(new List<FileItem>());
                 ClearImage();
                 Status.Text = isArchive ? "書庫を開けません: " + ArchiveError(ex) : "フォルダを開けません: " + ex.Message;
@@ -271,8 +279,7 @@ public partial class MainWindow : Window
         if (seq != folderSeq) return; // 別のフォルダが開かれた
 
         SetItems(files);
-        if (isArchive) StopWatcher();
-        else StartWatcher(folder, depth); // ほかのアプリでの移動・削除・名前変更を、一覧に反映する
+        EndFolderLoading();
 
         Title = $"PromptLoupe - {folder}" + (isArchive ? "" : depth switch
         {
@@ -303,8 +310,10 @@ public partial class MainWindow : Window
         string.Equals(a, b, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 
     /// <summary>バックグラウンドで全画像のメタデータを読み、ソート・絞り込みに使えるようにする。</summary>
-    void StartScan(List<FileItem> files)
+    /// <param name="note">終わったときに、件数の前に出す文(再読み込みの結果など)</param>
+    void StartScan(List<FileItem> scanFiles, string note = "")
     {
+        var files = scanFiles.ToList(); // 読んでいる間に、一覧(items)に画像が増えたり減ったりしてもよいように、写しを使う
         scanCts?.Cancel();
         var cts = scanCts = new CancellationTokenSource();
         var token = cts.Token;
@@ -347,11 +356,14 @@ public partial class MainWindow : Window
                 if (token.IsCancellationRequested) return;
                 RefreshView();
                 NotifyTagStats();
-                int withMeta = files.Count(f => f.Meta?.HasData == true);
-                Status.Text = $"{total} 枚(うちAI生成メタデータあり: {withMeta})" + folderNote;
+                Status.Text = note + CountSummary();
             });
         });
     }
+
+    /// <summary>フォルダの画像の枚数(ステータスバー用)。</summary>
+    string CountSummary() =>
+        $"{items.Count} 枚(うちAI生成メタデータあり: {items.Count(f => f.Meta?.HasData == true)})" + folderNote;
 
     // ───────────────────── 並び替え / 絞り込み ─────────────────────
 
@@ -1127,6 +1139,13 @@ public partial class MainWindow : Window
         if (e.Key == Key.F11)
         {
             ToggleFullscreen();
+            e.Handled = true;
+            return;
+        }
+        if ((mod == KeyModifiers.None && e.Key == Key.F5) ||
+            (OperatingSystem.IsMacOS() && mod == KeyModifiers.Meta && e.Key == Key.R))
+        {
+            ReloadFolder();
             e.Handled = true;
             return;
         }
