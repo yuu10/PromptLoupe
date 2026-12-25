@@ -32,6 +32,7 @@ C# / Avalonia 11.3 / .NET 10。バージョンは `PromptLoupe/PromptLoupe.cspro
 | `MainWindow.axaml` / `.cs` | 画面、閲覧、絞り込み、メタデータ表示、ズーム。絞り込みと並び替えは `RefreshView` で一覧を作り直す |
 | `MainWindow.FileOps.cs` | 左パネルのファイル操作、一覧からのドラッグ持ち出し |
 | `MainWindow.Fullscreen.cs` | 全画面(F11 / Esc) |
+| `MainWindow.Panes.cs` | 左右のパネルのピン止めと自動格納(端に乗せると重ねて出す)。列の幅と `LeftPane`・`RightPane` の表示は、全画面も含めて `ApplyPanes` で決める |
 | `MainWindow.PathBar.cs` | フォルダのパスの欄(パンくず・手入力・戻る進む履歴)。`OpenFolder` の最初で `OnFolderChanging` を呼ぶ |
 | `MainWindow.FolderTree.cs` | フォルダツリー(左パネルの上)。ツリーにフォーカスがあるときはファイル操作のキーを働かせない |
 | `MainWindow.Watcher.cs` | 開いているフォルダの見張り(`FileSystemWatcher`) |

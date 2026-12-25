@@ -50,7 +50,10 @@ public sealed class AppSettings
     /// <summary>画像の右下の操作(表示倍率・フィット・100%・パネル・全画面)を最小化している。</summary>
     public bool ViewControlsCollapsed { get; set; } = false;
 
-    /// <summary>右のパネル(プロンプト・パラメーターなどのカード)を表示する。</summary>
+    /// <summary>左のパネル(フォルダツリー・一覧)をピン止めする(常に表示)。false = 自動で隠し、左端にポインターを乗せると出す。</summary>
+    public bool PinLeftPanel { get; set; } = true;
+
+    /// <summary>右のパネル(プロンプト・パラメーターなどのカード)をピン止めする(常に表示)。false = 自動で隠し、右端にポインターを乗せると出す。</summary>
     public bool ShowInfoPanel { get; set; } = true;
 
     /// <summary>絞り込み欄の上に、開いているフォルダのパス(パンくず)を表示する。</summary>
