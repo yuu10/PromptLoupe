@@ -15,7 +15,7 @@
 | `PromptLoupe.Core/NaturalComparer.cs` | 自然順の比較(WPF 版で使っていた Windows の `StrCmpLogicalW` の代わり) |
 | `PromptLoupe/` | アプリ本体(Avalonia)。2.0.0 で WPF 版(1.x、ルートにあった)を消して置き換えた(2026-11-08)。フォルダ名も `PromptLoupe.Avalonia/` から変えた。WPF 版のコードは 1.7.0 のタグに残っている |
 | `PromptLoupe.slnx` | ソリューション。ルートで `dotnet build` / `dotnet test` できる(WPF 版の csproj がルートにあった間は、プロジェクトを選べなくなるので置けなかった) |
-| `PromptLoupe/MainWindow.axaml` / `.cs` | 画面、閲覧、絞り込み、メタデータ表示、ズーム。絞り込みと並び替えは `RefreshView` で一覧を作り直す |
+| `PromptLoupe/MainWindow.axaml` / `.cs` | 画面、閲覧、絞り込み、メタデータ表示、ズーム。絞り込みと並び替えは `RefreshView` で一覧を作り直す。絞り込みの「検索対象」のうちシード値(設定 `FilterSeed`、既定はオン。2026-12-13、PR #18)だけは、部分一致でなく全体が同じかで比べる(`FileItem.NormSeed`。数字の一部が別のシードに当たらないように)。ファイル名などは部分一致なので、ファイル名にシード値が入っていると、数字の一部でも当たる。Windows の Headless で一致・不一致を確認し、「検索対象」のチェック欄はユーザーが画面で確認した |
 | `PromptLoupe/MainWindow.FileOps.cs` | 左パネルのファイル操作と、一覧からのドラッグ持ち出し |
 | `PromptLoupe/MainWindow.Fullscreen.cs` | 全画面表示(F11 / Esc。`WindowState.FullScreen`) |
 | `PromptLoupe/MainWindow.PathBar.cs` / `FolderPath.cs`(Core) | フォルダのパスの欄(絞り込み欄の上。2026-11-08)。パンくずのボタン(クリックで移動)と、空いたところのクリック(Ctrl+L / Alt+D、Mac は ⌘L)で入力欄に切り替え(Enter で移動、Esc・フォーカスが外れたら取り消し。見つからなければ `invalid` のクラスで枠を赤くし、`InnerRightContent` に理由。`DataValidationErrors` は下に行が増えて表示がずれるので使わない)。戻る・進むの履歴(50 件。`navigatingHistory` のあいだは積まない)、親フォルダへ(Alt+←→↑、マウスの戻る・進むボタン、Mac は ⌘[ ⌘] ⌘↑)。`OpenFolder` の最初で `OnFolderChanging` を呼び、履歴・パスの欄・ツリーを合わせる。設定 `ShowPathBar` で隠せる(全画面でも隠す)。長いパスは右端(いまのフォルダ)を見せる(`ScrollViewer.ScrollToEnd` は縦なので、`Offset` を自分で計算する) |
