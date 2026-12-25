@@ -92,8 +92,7 @@ public partial class MainWindow : Window
         LoadSavedTagDictionary();
         SetupPathBar();
         SetupFolderTree();
-        InfoPanelMenu.InputGesture = new KeyGesture(Key.I, CommandKey);
-        ApplyInfoPanel();
+        SetupPanes();
         ApplyViewControls();
 
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
@@ -1189,6 +1188,12 @@ public partial class MainWindow : Window
         if (mod == cmd && e.Key == Key.I && !isFullscreen)
         {
             ToggleInfoPanel();
+            e.Handled = true;
+            return;
+        }
+        if (mod == cmd && e.Key == Key.B && !isFullscreen)
+        {
+            ToggleLeftPanel();
             e.Handled = true;
             return;
         }
