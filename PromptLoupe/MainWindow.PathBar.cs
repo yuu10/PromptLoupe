@@ -53,6 +53,8 @@ public partial class MainWindow
         ToolTip.SetTip(BackButton, OperatingSystem.IsMacOS() ? "戻る(⌘[)" : "戻る(Alt+←)");
         ToolTip.SetTip(ForwardButton, OperatingSystem.IsMacOS() ? "進む(⌘])" : "進む(Alt+→)");
         ToolTip.SetTip(UpButton, $"親フォルダへ({tip}↑)");
+        ReloadButton.IsEnabled = ReloadMenu.IsEnabled = currentFolder != null;
+        ToolTip.SetTip(ReloadButton, OperatingSystem.IsMacOS() ? "再読み込み(F5 / ⌘R)" : "再読み込み(F5)");
 
         CrumbPanel.Children.Clear();
         if (currentFolder == null)

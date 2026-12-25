@@ -73,6 +73,17 @@ public static class ThumbnailService
         if (startWorker) Task.Run(Worker);
     }
 
+    /// <summary>中身が変わった画像のサムネイルを捨てる(次に表示されたときに作り直す)。作れなかった画像も、もう一度試すようにする。</summary>
+    public static void Forget(IEnumerable<string> changed)
+    {
+        lock (Gate)
+        {
+            foreach (var path in changed)
+                if (Map.Remove(path, out var node)) Lru.Remove(node);
+            Failed.Clear();
+        }
+    }
+
     static void Worker()
     {
         while (true)

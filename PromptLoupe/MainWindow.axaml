@@ -172,6 +172,8 @@
                 <MenuItem x:Name="InfoPanelMenu" Header="右のパネル(プロンプトなど)を表示(_P)" ToggleType="CheckBox"
                           Click="InfoPanel_Click" />
                 <MenuItem x:Name="TagStatsMenu" Header="タグの集計(_T)..." Click="TagStats_Click" />
+                <Separator />
+                <MenuItem x:Name="ReloadMenu" Header="再読み込み(_R)" InputGesture="F5" Click="Reload_Click" IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="設定(_S)">
                 <MenuItem x:Name="ThemeMenu" Header="テーマ(_H)">
@@ -196,6 +198,8 @@
                     <MenuItem Header="3階層まで" Tag="3" ToggleType="Radio" GroupName="depth" Click="SubfolderDepth_Click" />
                     <MenuItem Header="無制限" Tag="-1" ToggleType="Radio" GroupName="depth" Click="SubfolderDepth_Click" />
                 </MenuItem>
+                <MenuItem x:Name="AutoAddMenu" Header="新しい画像を自動で一覧に加える(_N)" ToggleType="CheckBox" Click="AutoAdd_Click"
+                          ToolTip.Tip="開いているフォルダに画像が増えたら、一覧に加えます(表示中の画像は変わりません)。オフのときは「再読み込み」(F5)で加わります" />
                 <Separator />
                 <MenuItem x:Name="ShowGpsMenu" Header="撮影情報の位置情報(GPS)を表示する(_L)" ToggleType="CheckBox"
                           Click="ShowGps_Click"
@@ -225,11 +229,18 @@
 
 
         <!-- ───── フォルダのパス(パンくず。クリックで移動、空いたところをクリックで手入力)。設定で隠せる ───── -->
-        <Grid x:Name="PathRow" Grid.Row="1" Margin="6,6,10,0" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+        <Grid x:Name="PathRow" Grid.Row="1" Margin="6,6,10,0" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
             <Button x:Name="BackButton" Classes="nav" Content="←" Click="Back_Click" IsEnabled="False" />
             <Button x:Name="ForwardButton" Grid.Column="1" Classes="nav" Content="→" Click="Forward_Click" IsEnabled="False" />
             <Button x:Name="UpButton" Grid.Column="2" Classes="nav" Content="↑" Click="Up_Click" IsEnabled="False" />
-            <Panel Grid.Column="3" Margin="4,0,0,0">
+            <!-- 再読み込み(⟳)。文字だと OS のフォントで見た目や大きさが変わるので、図形で描く -->
+            <Button x:Name="ReloadButton" Grid.Column="3" Classes="nav" Click="Reload_Click" IsEnabled="False"
+                    VerticalAlignment="Stretch">
+                <Path Width="14" Height="14" Stretch="None" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"
+                      Stroke="{Binding $self.(TextElement.Foreground)}"
+                      Data="M 12.6,8.2 A 5.6,5.6 0 1 1 11.2,3.2 L 12.8,4.8 M 12.8,1.4 L 12.8,4.8 L 9.4,4.8" />
+            </Button>
+            <Panel Grid.Column="4" Margin="4,0,0,0">
                 <Border x:Name="CrumbBox" Classes="pathbox" PointerPressed="CrumbBox_PointerPressed"
                         ToolTip.Tip="フォルダ名をクリックで、そのフォルダへ移動。空いたところをクリックで、パスを入力">
                     <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden"
@@ -247,7 +258,7 @@
                     </TextBox.InnerRightContent>
                 </TextBox>
             </Panel>
-            <Button Grid.Column="4" Content="参照..." Margin="6,0,0,0" Click="OpenFolder_Click"
+            <Button Grid.Column="5" Content="参照..." Margin="6,0,0,0" Click="OpenFolder_Click"
                     ToolTip.Tip="フォルダを選んで開く" />
         </Grid>
 
