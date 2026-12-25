@@ -1,14 +1,17 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace PromptLoupe;
 
 // フォルダのパスの欄(絞り込み欄の上)と、移動の履歴(戻る・進む・上へ)。
 // パスはフォルダ名のボタンを並べたパンくずで表示し、クリックでそのフォルダへ移動する。
 // 空いたところをクリックすると入力欄に切り替わり、パスを手で入力できる(Enter で移動、Esc で取り消し)。
+// 入力欄に切り替わっているあいだは、下にフォルダツリー(PathTree)を出し、クリックか ↑↓ と Enter でも選べる。
 // 設定(ShowPathBar)で欄ごと隠せる。隠していても、戻る・進む・上へのキーとマウスのボタンは効く。
 public partial class MainWindow
 {
@@ -21,6 +24,9 @@ public partial class MainWindow
     {
         PathBarMenu.IsChecked = settings.ShowPathBar;
         PathRow.IsVisible = settings.ShowPathBar;
+        pathTree = new TreeState(PathTree);
+        // ↑↓←→ は入力欄が先に処理してしまうので、トンネルで受ける
+        PathEdit.AddHandler(KeyDownEvent, PathEdit_PreviewKeyDown, RoutingStrategies.Tunnel);
         PathEdit.TextChanged += (_, _) => SetPathError(false);
         // パスが長くて入りきらないときは、いまのフォルダ(右端)が見えるようにする
         CrumbPanel.SizeChanged += (_, _) => ScrollCrumbsToEnd();
@@ -40,7 +46,7 @@ public partial class MainWindow
             forwardStack.Clear();
         }
         UpdatePathBar();
-        SyncFolderTree(folder);
+        SyncFolderTree(mainTree, folder);
     }
 
     /// <summary>パンくずと、戻る・進む・上へのボタンを、いまのフォルダに合わせる。</summary>
@@ -142,6 +148,7 @@ public partial class MainWindow
 
     void Window_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        CancelPathEditOnPress(e);
         var props = e.GetCurrentPoint(this).Properties;
         if (props.IsXButton1Pressed) { GoBack(); e.Handled = true; }
         else if (props.IsXButton2Pressed) { GoForward(); e.Handled = true; }
@@ -187,14 +194,17 @@ public partial class MainWindow
         PathEdit.IsVisible = true;
         Dispatcher.UIThread.Post(() =>
         {
+            if (!PathEdit.IsVisible) return;
             PathEdit.Focus();
             PathEdit.SelectAll();
+            OpenPathTree();
         }, DispatcherPriority.Loaded);
     }
 
     void EndPathEdit()
     {
         if (!PathEdit.IsVisible) return;
+        PathPopup.IsOpen = false;
         PathEdit.IsVisible = false;
         CrumbBox.IsVisible = true;
         SetPathError(false);
@@ -211,8 +221,7 @@ public partial class MainWindow
     {
         if (e.Key == Key.Escape)
         {
-            EndPathEdit();
-            FileList.Focus();
+            LeavePathEdit();
             e.Handled = true;
         }
         else if (e.Key == Key.Enter)
@@ -222,7 +231,27 @@ public partial class MainWindow
         }
     }
 
-    void PathEdit_LostFocus(object? sender, RoutedEventArgs e) => EndPathEdit();
+    void PathEdit_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        // 下のツリーを押すと、項目のテンプレートの中の Border がフォーカスを取る。入力は続けて、フォーカスを入力欄に戻す
+        if (FocusManager?.GetFocusedElement() is Visual v && PathTreeBox.IsVisualAncestorOf(v))
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (PathEdit.IsVisible) PathEdit.Focus();
+            });
+            return;
+        }
+        EndPathEdit();
+    }
+
+    /// <summary>入力をやめて、フォーカスを一覧に移す。</summary>
+    void LeavePathEdit()
+    {
+        EndPathEdit();
+        FileList.Focus();
+        FocusSelectedListItem(); // 項目に移さないと、↑↓ が画像の切り替えにならないことがある
+    }
 
     void CommitPathEdit()
     {
@@ -238,8 +267,7 @@ public partial class MainWindow
         {
             if (CanOpenFolder(path))
             {
-                EndPathEdit();
-                FileList.Focus();
+                LeavePathEdit();
                 if (currentFolder == null || !FolderPath.Equal(currentFolder, path, FolderPath.Comparison))
                     OpenFolder(FolderPath.Normalize(path), null);
                 return;
@@ -247,8 +275,7 @@ public partial class MainWindow
             if (File.Exists(path) || ArchivePath.IsEntry(path))
             {
                 // 画像のパスなら、そのフォルダ(書庫の中の画像なら書庫)を開いて、その画像を選ぶ
-                EndPathEdit();
-                FileList.Focus();
+                LeavePathEdit();
                 OpenPath(path);
                 return;
             }
@@ -261,6 +288,90 @@ public partial class MainWindow
         // 入力欄はそのままにして、直せるようにする
         SetPathError(true);
         PathEdit.Focus();
+    }
+
+    // ───── パスの入力中に、下に出すフォルダツリー ─────
+    // フォーカスは入力欄に置いたままにする(ツリーに移ったときは PathEdit_LostFocus で戻す)。
+
+    TreeState pathTree = null!;
+    string? pickedPath; // ↑↓ で選んで入力欄に入れたパス。入力欄がこのままのあいだは、←→ でツリーを開閉する
+
+    void OpenPathTree()
+    {
+        pickedPath = null;
+        RebuildTree(pathTree); // ほかのアプリで作ったフォルダも出るように、出すたびに読み直す
+        PathPopup.IsOpen = true;
+        if (currentFolder != null) SyncFolderTree(pathTree, currentFolder);
+    }
+
+    /// <summary>入力欄とツリーの外を押したら、入力をやめる(フォーカスを受けないところを押しても閉じるように)。</summary>
+    void CancelPathEditOnPress(PointerPressedEventArgs e)
+    {
+        if (!PathEdit.IsVisible || e.Source is not Visual v) return;
+        if (TopLevel.GetTopLevel(v) != this) return; // ツリーや、入力欄の右クリックメニューの中
+        if (v == PathEdit || PathEdit.IsVisualAncestorOf(v) || v == PathTreeBox || PathTreeBox.IsVisualAncestorOf(v)) return;
+        EndPathEdit();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (FocusManager?.GetFocusedElement() == null) FocusSelectedListItem();
+        });
+    }
+
+    void PathTree_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Visual v) return;
+        if (v.FindAncestorOfType<ToggleButton>(includeSelf: true) != null) return; // 開閉の印(▸)
+        if (v.FindAncestorOfType<TreeViewItem>(includeSelf: true) is not { Tag: FolderNode node }) return;
+        e.Handled = true;
+        LeavePathEdit();
+        NavigateTo(node.Path);
+    }
+
+    void PathEdit_PreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!PathPopup.IsOpen || e.KeyModifiers != KeyModifiers.None) return;
+        if (e.Key is Key.Up or Key.Down)
+        {
+            MovePathTree(e.Key == Key.Down ? 1 : -1);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Left or Key.Right && pickedPath != null && PathEdit.Text == pickedPath
+                 && PathTree.SelectedItem is TreeViewItem item)
+        {
+            if (e.Key == Key.Right) item.IsExpanded = true;
+            else if (item.IsExpanded) item.IsExpanded = false;
+            else if (item.Parent is TreeViewItem parent) PickPathNode(parent);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>ツリーの選択を、見えている項目の中で上下に動かし、そのパスを入力欄に入れる(Enter で開く)。</summary>
+    void MovePathTree(int delta)
+    {
+        var items = new List<TreeViewItem>();
+        void Collect(ItemsControl parent)
+        {
+            foreach (var c in parent.Items.OfType<TreeViewItem>())
+            {
+                if (c.Tag is not FolderNode) continue; // 「読み込み中…」
+                items.Add(c);
+                if (c.IsExpanded) Collect(c);
+            }
+        }
+        Collect(PathTree);
+        if (items.Count == 0) return;
+        int i = PathTree.SelectedItem is TreeViewItem cur ? items.IndexOf(cur) : -1;
+        PickPathNode(items[i < 0 ? 0 : Math.Clamp(i + delta, 0, items.Count - 1)]);
+    }
+
+    void PickPathNode(TreeViewItem item)
+    {
+        pathTree.SyncSeq++; // いまのフォルダまで開いている途中なら、選択を戻されないようにやめる
+        PathTree.SelectedItem = item;
+        item.BringIntoView();
+        pickedPath = ((FolderNode)item.Tag!).Path;
+        PathEdit.Text = pickedPath;
+        PathEdit.CaretIndex = pickedPath.Length;
     }
 
     // ───── 設定 ─────

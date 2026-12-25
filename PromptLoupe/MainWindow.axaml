@@ -314,7 +314,7 @@
             </Button>
             <Panel Grid.Column="4" Margin="4,0,0,0">
                 <Border x:Name="CrumbBox" Classes="pathbox" PointerPressed="CrumbBox_PointerPressed"
-                        ToolTip.Tip="フォルダ名をクリックで、そのフォルダへ移動。空いたところをクリックで、パスを入力">
+                        ToolTip.Tip="フォルダ名をクリックで、そのフォルダへ移動。空いたところをクリックで、フォルダをツリーから選ぶか、パスを入力">
                     <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden"
                                   VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
                         <StackPanel x:Name="CrumbPanel" Orientation="Horizontal" VerticalAlignment="Center" />
@@ -322,13 +322,30 @@
                 </Border>
                 <TextBox x:Name="PathEdit" IsVisible="False" VerticalContentAlignment="Center"
                          KeyDown="PathEdit_KeyDown" LostFocus="PathEdit_LostFocus"
-                         ToolTip.Tip="開くフォルダのパスを入力して Enter。Esc で取り消し">
+                         ToolTip.Tip="開くフォルダのパスを入力して Enter(下のツリーからも選べます)。Esc で取り消し">
                     <TextBox.InnerRightContent>
                         <TextBlock x:Name="PathError" Text="フォルダが見つかりません" IsVisible="False" FontSize="12"
                                    Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
                                    VerticalAlignment="Center" Margin="8,0,10,0" />
                     </TextBox.InnerRightContent>
                 </TextBox>
+                <!-- パスの入力中に下に出すフォルダツリー。フォーカスは入力欄に置いたままにする -->
+                <Popup x:Name="PathPopup" PlacementTarget="{Binding #PathEdit}" Placement="BottomEdgeAlignedLeft"
+                       VerticalOffset="2">
+                    <Border x:Name="PathTreeBox" Width="460" Height="420" CornerRadius="6" ClipToBounds="True" BorderThickness="1"
+                            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                            BorderBrush="{DynamicResource TextControlBorderBrush}">
+                        <TreeView x:Name="PathTree" Background="Transparent" SelectionMode="Single" Focusable="False"
+                                  Tapped="PathTree_Tapped">
+                            <TreeView.Styles>
+                                <Style Selector="TreeViewItem">
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="MinHeight" Value="26" />
+                                </Style>
+                            </TreeView.Styles>
+                        </TreeView>
+                    </Border>
+                </Popup>
             </Panel>
             <Button Grid.Column="5" Content="参照..." Margin="6,0,0,0" Click="OpenFolder_Click"
                     ToolTip.Tip="フォルダを選んで開く" />

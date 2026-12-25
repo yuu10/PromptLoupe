@@ -10,7 +10,7 @@ using ShapePath = Avalonia.Controls.Shapes.Path;
 
 namespace PromptLoupe;
 
-// 左パネルのフォルダツリー。よく使う場所(ピクチャ・デスクトップなど)とドライブを根にして、開いたときに中のフォルダを読む。
+// 左パネルのフォルダツリー(パスの入力中に下に出すツリーも、項目の作り方と読み込みはここのものを使う)。よく使う場所(ピクチャ・デスクトップなど)とドライブを根にして、開いたときに中のフォルダを読む。
 // フォルダを開くと、ツリーもそのフォルダまで開いて選んだ状態にする(SyncFolderTree)。ツリーで選ぶと、そのフォルダを開く。
 // 隠しフォルダ・システムフォルダ(Mac・Linux は . で始まる名前)は出さない。画像の枚数は数えない(遅くなるため)。
 public partial class MainWindow
@@ -33,9 +33,17 @@ public partial class MainWindow
     static readonly IBrush FolderBrush = new SolidColorBrush(Color.Parse("#E7B54A"));
     static readonly IBrush DriveBrush = new SolidColorBrush(Color.Parse("#9AA4B0"));
 
-    Task? treeRootsTask;
+    /// <summary>ツリー1つ分の読み込みの状態(左パネルのツリーと、パスの入力中に出すツリー)。</summary>
+    sealed class TreeState(TreeView view)
+    {
+        public TreeView View { get; } = view;
+        public Task? Roots;  // 根の読み込み
+        public int BuildSeq; // 根を作り直したら、前の BuildTreeRootsAsync をやめる
+        public int SyncSeq;  // 新しいフォルダを開いたら、前の SyncFolderTree をやめる
+    }
+
+    TreeState mainTree = null!;
     bool syncingTree;  // コードでツリーの選択を変えているあいだは、フォルダを開かない
-    int treeSyncSeq;   // 新しいフォルダを開いたら、前の SyncFolderTree をやめる
     bool suppressDepthChange = true;
 
     void SetupFolderTree()
@@ -45,21 +53,31 @@ public partial class MainWindow
         ApplyFolderTreeLayout();
         SelectDepthBox();
         suppressDepthChange = false;
-        treeRootsTask = BuildTreeRootsAsync();
+        mainTree = new TreeState(FolderTree);
+        RebuildTree(mainTree);
     }
 
     // ───── 根(よく使う場所とドライブ) ─────
 
-    async Task BuildTreeRootsAsync()
+    /// <summary>ツリーを根から作り直す(終わりは tree.Roots で待つ)。</summary>
+    void RebuildTree(TreeState tree)
     {
+        tree.View.Items.Clear();
+        tree.Roots = BuildTreeRootsAsync(tree);
+    }
+
+    async Task BuildTreeRootsAsync(TreeState tree)
+    {
+        int seq = ++tree.BuildSeq;
         var roots = await Task.Run(ListRoots);
+        if (seq != tree.BuildSeq) return;
         foreach (var (name, path, drive) in roots)
-            FolderTree.Items.Add(CreateNode(name, path, drive, hasChildren: true));
+            tree.View.Items.Add(CreateNode(name, path, drive, hasChildren: true));
 
         // Windows のドライブ名(ボリュームラベル)は、ネットワークドライブなどで時間がかかることがあるので、あとから付ける
         if (OperatingSystem.IsWindows())
         {
-            foreach (var item in FolderTree.Items.OfType<TreeViewItem>().Where(t => t.Classes.Contains("drive")).ToList())
+            foreach (var item in tree.View.Items.OfType<TreeViewItem>().Where(t => t.Classes.Contains("drive")).ToList())
             {
                 var node = (FolderNode)item.Tag!;
                 string? label = await Task.Run(() => DriveLabel(node.Path));
@@ -244,16 +262,16 @@ public partial class MainWindow
     // ───── 開いているフォルダに合わせる ─────
 
     /// <summary>ツリーを、開いたフォルダまで開いて、そのフォルダを選んだ状態にする。</summary>
-    async void SyncFolderTree(string folder)
+    async void SyncFolderTree(TreeState tree, string folder)
     {
-        int seq = ++treeSyncSeq;
-        if (treeRootsTask != null) await treeRootsTask;
-        if (seq != treeSyncSeq) return;
+        int seq = ++tree.SyncSeq;
+        if (tree.Roots != null) await tree.Roots;
+        if (seq != tree.SyncSeq) return;
 
         // そのフォルダを含む根のうち、いちばん近いもの(C: よりピクチャ)
         TreeViewItem? root = null;
         string[]? parts = null;
-        foreach (var r in FolderTree.Items.OfType<TreeViewItem>())
+        foreach (var r in tree.View.Items.OfType<TreeViewItem>())
         {
             if (r.Tag is not FolderNode n) continue;
             var p = FolderPath.RelativeParts(n.Path, folder, FolderPath.Comparison);
@@ -269,7 +287,7 @@ public partial class MainWindow
             string? rootPath = System.IO.Path.GetPathRoot(folder);
             if (string.IsNullOrEmpty(rootPath)) return;
             root = CreateNode(FolderPath.RootName(rootPath), rootPath, drive: true, hasChildren: true);
-            FolderTree.Items.Add(root);
+            tree.View.Items.Add(root);
             parts = FolderPath.RelativeParts(rootPath, folder, FolderPath.Comparison) ?? Array.Empty<string>();
         }
 
@@ -277,13 +295,13 @@ public partial class MainWindow
         foreach (var part in parts)
         {
             await LoadChildrenAsync(node);
-            if (seq != treeSyncSeq) return;
+            if (seq != tree.SyncSeq) return;
             var child = FindChild(node, part);
             if (child == null)
             {
                 // あとから作られたフォルダや、隠しフォルダ。読み直して、それでもなければ足す
                 await ReloadChildrenAsync(node);
-                if (seq != treeSyncSeq) return;
+                if (seq != tree.SyncSeq) return;
                 child = FindChild(node, part);
                 if (child == null)
                 {
@@ -298,7 +316,7 @@ public partial class MainWindow
         node.IsExpanded = true; // 開いたフォルダの中のフォルダも見えるようにする
 
         syncingTree = true;
-        try { FolderTree.SelectedItem = node; }
+        try { tree.View.SelectedItem = node; }
         finally { syncingTree = false; }
         Dispatcher.UIThread.Post(() => node.BringIntoView(), DispatcherPriority.Loaded);
     }
@@ -367,11 +385,10 @@ public partial class MainWindow
         if (menuTarget is { Tag: FolderNode } item) await ReloadChildrenAsync(item);
         else
         {
-            FolderTree.Items.Clear();
-            treeRootsTask = BuildTreeRootsAsync();
-            await treeRootsTask;
+            RebuildTree(mainTree);
+            await mainTree.Roots!;
         }
-        if (currentFolder != null) SyncFolderTree(currentFolder);
+        if (currentFolder != null) SyncFolderTree(mainTree, currentFolder);
     }
 
     // ───── 最小化・高さ ─────
