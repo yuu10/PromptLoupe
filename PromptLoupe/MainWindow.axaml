@@ -17,6 +17,10 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <x:Double x:Key="ThumbSize">64</x:Double>
+            <!-- グリッド表示: サムネイルの大きさと、マス目の大きさ(コードで設定する) -->
+            <x:Double x:Key="GridThumbSize">160</x:Double>
+            <x:Double x:Key="GridCellWidth">176</x:Double>
+            <x:Double x:Key="GridCellHeight">196</x:Double>
 
             <!-- パラメーターの1行(名前 + 値) -->
             <DataTemplate x:Key="ParamRow" x:DataType="local:KeyValue">
@@ -52,6 +56,17 @@
                         <TextBlock Text="{Binding Summary}" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </DockPanel>
+            </DataTemplate>
+
+            <!-- グリッド表示の項目: サムネイルとファイル名 -->
+            <DataTemplate x:Key="GridItemTemplate" x:DataType="local:FileItem">
+                <StackPanel ToolTip.Tip="{Binding Path}" HorizontalAlignment="Center" Width="{DynamicResource GridThumbSize}">
+                    <Image Width="{DynamicResource GridThumbSize}" Height="{DynamicResource GridThumbSize}"
+                           Source="{Binding GridThumbnail}" Stretch="Uniform" StretchDirection="DownOnly"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Margin="0,4,0,0" FontSize="12" Height="18" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Text="{Binding Name}" />
+                </StackPanel>
             </DataTemplate>
         </ResourceDictionary>
     </Window.Resources>
@@ -152,6 +167,14 @@
         <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
         </Style>
+        <!-- グリッド表示の項目 -->
+        <Style Selector="ListBox#GridList ListBoxItem">
+            <Setter Property="Padding" Value="0,6,0,4" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
         <Style Selector="TreeViewItem">
             <Setter Property="MinHeight" Value="26" />
         </Style>
@@ -169,6 +192,8 @@
             </MenuItem>
             <MenuItem Header="表示(_V)">
                 <MenuItem Header="全画面表示(_F)" InputGesture="F11" Click="Fullscreen_Click" />
+                <MenuItem x:Name="GridMenu" Header="サムネイルのグリッド表示(_G)" ToggleType="CheckBox" InputGesture="G"
+                          Click="Grid_Click" />
                 <MenuItem x:Name="InfoPanelMenu" Header="右のパネル(プロンプトなど)を表示(_P)" ToggleType="CheckBox"
                           Click="InfoPanel_Click" />
                 <MenuItem x:Name="TagStatsMenu" Header="タグの集計(_T)..." Click="TagStats_Click" />
@@ -263,7 +288,7 @@
         </Grid>
 
         <!-- ───── 絞り込み(ウィンドウの右端まで伸ばす) ───── -->
-        <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,*">
+        <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,*,Auto,Auto">
             <Button x:Name="FilterTargetButton" Grid.Column="0" Content="検索対象 ▾" Margin="0,0,8,0"
                     ToolTip.Tip="絞り込みで検索する項目を選択">
                 <Button.Flyout>
@@ -284,6 +309,20 @@
                      Watermark="語句をカンマ区切りで入力(例: blue hair, 1girl)"
                      ToolTip.Tip="語句をカンマ( , )で区切ると、すべてを含む画像だけを表示します(AND)。&#10;例: blue hair, 1girl&#10;スペースと _ は同じ扱いです(hatsune miku = hatsune_miku)。&#10;検索する項目は左の「検索対象」ボタンで変更できます。"
                      TextChanged="Filter_Changed" />
+            <!-- グリッド表示の大きさ(グリッド表示のときだけ出す)と、切り替え -->
+            <Slider x:Name="GridSizeSlider" Grid.Column="2" Width="130" Margin="12,-10,2,-10" VerticalAlignment="Center"
+                    Minimum="100" Maximum="320" TickFrequency="20" IsSnapToTickEnabled="True" SmallChange="20" LargeChange="40"
+                    IsVisible="False" ValueChanged="GridSize_Changed"
+                    ToolTip.Tip="サムネイルの大きさ(グリッドの上で Ctrl+ホイールでも変えられます)" />
+            <ToggleButton x:Name="GridButton" Grid.Column="3" Margin="8,0,0,0" Click="Grid_Click"
+                          ToolTip.Tip="中央を、サムネイルのグリッドと画像1枚で切り替え(G)">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Path Width="13" Height="13" VerticalAlignment="Center" Stretch="None"
+                          Fill="{Binding $self.(TextElement.Foreground)}"
+                          Data="M 0,0 H 5.5 V 5.5 H 0 Z M 7.5,0 H 13 V 5.5 H 7.5 Z M 0,7.5 H 5.5 V 13 H 0 Z M 7.5,7.5 H 13 V 13 H 7.5 Z" />
+                    <TextBlock Text="グリッド" />
+                </StackPanel>
+            </ToggleButton>
         </Grid>
 
         <Grid x:Name="BodyGrid" Grid.Row="3">
@@ -402,7 +441,7 @@
 
                 <!-- 表示倍率とフィット/100%(画像の右下に重ねる)。背景が暗いので、ボタンはいつもダークの見た目にする。
                      右端の ▸ で最小化(◂ だけを残す) -->
-                <ThemeVariantScope RequestedThemeVariant="Dark" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                <ThemeVariantScope x:Name="ViewControlsScope" RequestedThemeVariant="Dark" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                 <Border Margin="14"
                         CornerRadius="8" Background="#CC262626" Padding="6,4">
                     <StackPanel Orientation="Horizontal">
@@ -424,6 +463,25 @@
                     </StackPanel>
                 </Border>
                 </ThemeVariantScope>
+            </Panel>
+
+            <!-- ───── 中央: サムネイルのグリッド(グリッド表示のとき、画像の上にかぶせる) ───── -->
+            <Panel x:Name="GridView" Grid.Column="2" IsVisible="False"
+                   Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+                <ListBox x:Name="GridList" SelectionMode="Multiple" Background="Transparent" Padding="6,0"
+                         ItemTemplate="{StaticResource GridItemTemplate}"
+                         SelectionChanged="GridList_SelectionChanged"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.AllowAutoHide="False">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <local:VirtualizingGridPanel CellWidth="{DynamicResource GridCellWidth}"
+                                                         CellHeight="{DynamicResource GridCellHeight}" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+                <TextBlock x:Name="GridEmptyText" Text="絞り込みに合う画像がありません" Classes="muted" FontSize="16"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False" />
             </Panel>
 
             <GridSplitter x:Name="Split2" Grid.Column="3" ResizeDirection="Columns" Background="Transparent" />

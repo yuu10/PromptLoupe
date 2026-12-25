@@ -97,11 +97,11 @@ public sealed class FileItem : INotifyPropertyChanged
     {
         get
         {
-            if (ThumbnailService.TryGet(Path, out var img)) return img;
+            if (ThumbnailService.TryGet(Path, ThumbnailService.ListSize, out var img)) return img;
             if (!thumbPending)
             {
                 thumbPending = true;
-                ThumbnailService.Request(Path,
+                ThumbnailService.Request(Path, ThumbnailService.ListSize, static () => true,
                     done: () =>
                     {
                         thumbPending = false;
@@ -112,6 +112,51 @@ public sealed class FileItem : INotifyPropertyChanged
             return null;
         }
     }
+
+    // ───────── グリッド表示のサムネイル ─────────
+
+    /// <summary>グリッド表示のサムネイルの大きさ(<see cref="ThumbnailService.SizeFor"/> の段階。すべての項目で共通)。</summary>
+    public static int GridThumbnailPixels { get; set; } = 256;
+
+    int gridPending;          // 生成を頼んでいる大きさ(0 = 頼んでいない)
+    volatile bool inGridView; // グリッドの部品に割り当てられている(ワーカーのスレッドからも読む)
+
+    /// <summary>グリッドに出ているか。出ていないものは、順番が来てもサムネイルを作らない(速くスクロールしたとき、通り過ぎた分を作らない)。</summary>
+    public bool InGridView
+    {
+        get => inGridView;
+        set => inGridView = value;
+    }
+
+    /// <summary>グリッド表示のサムネイル。必要な大きさのものができるまでは、手元にあるほかの大きさのものを返す。</summary>
+    public Bitmap? GridThumbnail
+    {
+        get
+        {
+            int size = GridThumbnailPixels;
+            if (ThumbnailService.TryGet(Path, size, out var img)) return img;
+            if (gridPending != size)
+            {
+                gridPending = size;
+                ThumbnailService.Request(Path, size, () => inGridView && GridThumbnailPixels == size,
+                    done: () =>
+                    {
+                        if (gridPending == size) gridPending = 0;
+                        if (inGridView) NotifyGridThumbnail();
+                    },
+                    cancelled: () =>
+                    {
+                        if (gridPending == size) gridPending = 0;
+                        if (inGridView) NotifyGridThumbnail(); // 取り下げたあとで、また画面に出ていた。頼み直す
+                    });
+            }
+            return ThumbnailService.AnySize(Path);
+        }
+    }
+
+    /// <summary>グリッドのサムネイルを取り直させる(できあがったとき、大きさを変えたとき)。</summary>
+    public void NotifyGridThumbnail() =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GridThumbnail)));
 
     /// <summary>撮影日時(EXIF)。無ければ更新日時で代用する。</summary>
     public DateTime DateTaken => Meta?.Exif?.DateTaken ?? Modified;

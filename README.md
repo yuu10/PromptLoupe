@@ -54,6 +54,7 @@ PromptLoupe の exe にはコード署名をしていません。そのため、
 - フォルダのパス(絞り込み欄の上): フォルダ名のクリックで移動、空いたところのクリック(Ctrl+L / Alt+D)で手入力。戻る・進む・親フォルダへ(Alt+← / Alt+→ / Alt+↑、マウスの戻る・進むボタン)。メニュー「設定 → フォルダのパスを表示」で隠せる
 - フォルダツリー(左パネルの上): よく使う場所とドライブから、フォルダを選んで開く。開いているフォルダは、ツリーでも開いて選んだ状態にする。最小化と高さの変更ができる(保存)。画像の枚数は数えない
 - サムネイル: ファイル一覧に表示(メニュー「設定 → サムネイルを表示」でON/OFF)。画面に見えている分だけバックグラウンドで生成し、メモリ上にのみ保持(最大600枚、ディスクには保存しません)
+- サムネイルのグリッド表示: 絞り込み欄の右の「グリッド」ボタン(G キー)で、中央をサムネイルの並びに切り替え。ダブルクリックか Enter で1枚表示、Esc か G でグリッドに戻る。大きさはつまみか Ctrl+ホイールで変更。選択は左の一覧とそろう
 - バージョン情報: メニュー「ヘルプ → バージョン情報」(バージョンは `PromptLoupe/PromptLoupe.csproj` の `<Version>` で管理)
 - ライセンス: メニュー「ヘルプ → ライセンス」(ライセンス文は exe に入っている)
 - 並び替え: ファイル名(自然順)・更新日時・撮影日時(EXIF。無ければ更新日時で代用)・サイズ・モデル・サンプラー・ステップ数・CFG
@@ -153,6 +154,7 @@ main と `claude/` のブランチへのプッシュ、PR のたびに、GitHub 
 - `MainWindow.Tags.cs` — タグの色分け
 - `MainWindow.TagStats.cs` / `TagStatsWindow.axaml(.cs)` — タグの集計
 - `FileItem.cs` — 一覧の項目と並び替え
+- `MainWindow.Grid.cs` / `VirtualizingGridPanel.cs` — サムネイルのグリッド表示と、そのための仮想化パネル
 - `ThumbnailService.cs` — サムネイルの生成とメモリキャッシュ
 - `ImageLoader.cs` — 画像の読み込み(SkiaSharp・LibTiff.Net)と、回転の補正
 - `HeifLoader.cs` — HEIC の読み込み(Windows は WIC、Mac は ImageIO、Linux は libheif)
@@ -196,4 +198,3 @@ Avalonia(MIT)・SkiaSharp・HarfBuzzSharp(MIT)・MicroCom.Runtime(MIT)・Tmds.DB
 - TIFF の撮影情報(Exif)の読み取りは未対応。TIFF は先頭のページだけ表示します
 - GIF アニメーションは先頭フレームのみ表示
 - Linux では、一覧からほかのアプリへのドラッグでの持ち出しはできません
-- サムネイルのグリッド表示は未対応

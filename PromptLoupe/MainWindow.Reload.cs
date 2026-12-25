@@ -197,6 +197,7 @@ public partial class MainWindow
         {
             suppressSelection = false;
         }
+        SyncGridSelection();
         if (currentItem != null) lastShownIndex = shown.IndexOf(currentItem);
         UpdateCount();
         NotifyTagStats();
@@ -339,7 +340,7 @@ public partial class MainWindow
     /// <summary>表示中の画像が、消えた・上書きされた・前は表示できなかったときだけ、選び直して表示し直す。</summary>
     void ReselectAfterReload(int oldIndex)
     {
-        if (currentItem != null && items.Contains(currentItem) && Img.Source != null)
+        if (currentItem != null && items.Contains(currentItem) && (gridMode || Img.Source != null))
         {
             lastShownIndex = shown.IndexOf(currentItem);
             return;

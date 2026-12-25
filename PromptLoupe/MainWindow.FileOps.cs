@@ -266,7 +266,7 @@ public partial class MainWindow
         var renamed = new FileItem(newPath, currentFolder) { Meta = item.Meta };
         items[idx] = renamed;
         currentItem = null; // 選択し直したときに、表示を更新させる
-        if (shownIdx >= 0) shown[shownIdx] = renamed;
+        if (shownIdx >= 0) ReplaceShown(shownIdx, renamed);
         FileList.SelectedItem = renamed;
         FocusSelectedListItem();
         Status.Text = $"名前を変更しました: {newName}";
@@ -344,6 +344,7 @@ public partial class MainWindow
             suppressSelection = false;
         }
 
+        SyncGridSelection();
         currentItem = null;
         UpdateCount();
         NotifyTagStats();
@@ -370,12 +371,13 @@ public partial class MainWindow
     {
         var target = FileList.SelectedItem;
         if (target == null) return;
+        var list = gridMode ? GridList : FileList; // グリッド表示のときは、グリッドの項目に渡す
 
-        FileList.ScrollIntoView(target);
+        list.ScrollIntoView(target);
         Dispatcher.UIThread.Post(() =>
         {
-            if (FileList.ContainerFromItem(target) is ListBoxItem container) container.Focus();
-            else FileList.Focus();
+            if (list.ContainerFromItem(target) is ListBoxItem container) container.Focus();
+            else list.Focus();
         }, DispatcherPriority.Loaded);
     }
 
@@ -394,15 +396,18 @@ public partial class MainWindow
     void SetupFileListDrag()
     {
         if (!CanDragOut) return;
-        // 一覧が選択を変える前に見たいので、トンネル(外側から先に呼ばれる)で受ける
-        FileList.AddHandler(PointerPressedEvent, FileList_PointerPressed, RoutingStrategies.Tunnel);
-        FileList.AddHandler(PointerMovedEvent, FileList_PointerMoved, RoutingStrategies.Tunnel);
-        FileList.AddHandler(PointerReleasedEvent, FileList_PointerReleased, RoutingStrategies.Tunnel);
+        // 左の一覧と、グリッド表示の両方。一覧が選択を変える前に見たいので、トンネル(外側から先に呼ばれる)で受ける
+        foreach (var list in new[] { FileList, GridList })
+        {
+            list.AddHandler(PointerPressedEvent, FileList_PointerPressed, RoutingStrategies.Tunnel);
+            list.AddHandler(PointerMovedEvent, FileList_PointerMoved, RoutingStrategies.Tunnel);
+            list.AddHandler(PointerReleasedEvent, FileList_PointerReleased, RoutingStrategies.Tunnel);
+        }
     }
 
     void FileList_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        var point = e.GetCurrentPoint(FileList);
+        var point = e.GetCurrentPoint(sender as Visual);
         dragArmed = false;
         pendingSingle = null;
         if (point.Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed || e.Pointer.Type != PointerType.Mouse) return;
@@ -436,7 +441,7 @@ public partial class MainWindow
     async void FileList_PointerMoved(object? sender, PointerEventArgs e)
     {
         if (!dragArmed || draggingOut) return;
-        var point = e.GetCurrentPoint(FileList);
+        var point = e.GetCurrentPoint(sender as Visual);
         if (!point.Properties.IsLeftButtonPressed)
         {
             dragArmed = false;
