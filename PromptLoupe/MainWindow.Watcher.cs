@@ -122,7 +122,7 @@ public partial class MainWindow
             bool wasCurrent = currentItem == item;
             items[idx] = replacement;
             int shownIdx = shown.IndexOf(item);
-            if (shownIdx >= 0) shown[shownIdx] = replacement;
+            if (shownIdx >= 0) ReplaceShown(shownIdx, replacement);
             if (wasCurrent)
             {
                 currentItem = null; // 選択し直したときに、表示を更新させる
@@ -153,6 +153,7 @@ public partial class MainWindow
                 {
                     suppressSelection = false;
                 }
+                SyncGridSelection();
                 UpdateCount();
                 NotifyTagStats();
             }

@@ -39,7 +39,8 @@ C# / Avalonia 11.3 / .NET 10。バージョンは `PromptLoupe/PromptLoupe.cspro
 | `MainWindow.Tags.cs` / `TagDictionary.cs`(Core) | タグの色分け、Danbooru 辞書の読み込み |
 | `MainWindow.TagStats.cs` / `TagStatsWindow` | タグの集計 |
 | `RenameWindow` / `HelpWindow`(`Help.txt`) / `LicenseWindow` / `MessageDialog.cs` | 名前の変更、使い方(機能を変えたら `Help.txt` も直す)、ライセンス表示、MessageBox の代わり |
-| `FileItem.cs` / `ThumbnailService.cs` | 一覧の項目と並び替え / サムネイルのメモリキャッシュ(LRU 600 枚) |
+| `FileItem.cs` / `ThumbnailService.cs` | 一覧の項目と並び替え / サムネイルのメモリキャッシュ(LRU。左の一覧用は 600 枚、グリッド用は 160MB) |
+| `MainWindow.Grid.cs` / `VirtualizingGridPanel.cs` | 中央のグリッド表示(G)。選択のおおもとは `FileList` で、`GridList` と互いに写す。`shown` を変えるときは `suppressSelection` の中で変え、`SyncGridSelection` を呼ぶ |
 | `ImageLoader.cs` / `HeifLoader.cs` / `ImagePreloader.cs` | 画像の読み込み(SkiaSharp、TIFF は LibTiff.NET、HEIC は OS の機能)と回転 / HEIC(WIC・ImageIO・libheif)/ 表示用画像の先読み。表示用画像の持ち主は `ImagePreloader`(`SetImage` では Dispose しない) |
 | `PlatformShell.cs` / `FileClipboard.cs` | 既定のアプリで開く・ごみ箱・プロパティ(Windows のみ)/ ファイルと画像のクリップボード |
 | `THIRD-PARTY-NOTICES.txt` / `LICENSE` | ライセンス文。exe に埋め込む。パッケージのバージョンを変えたら作り直す |
@@ -66,7 +67,7 @@ C# / Avalonia 11.3 / .NET 10。バージョンは `PromptLoupe/PromptLoupe.cspro
 ## 既知の制限・未対応
 
 - PixAI は対応しない。ダウンロードした PNG・WebP にメタデータが一切入っていない(PNG は IHDR・IDAT・IEND のみ。2026-11-01 に実物で確認、ユーザーも Web で同じ情報を確認)。ステルス PNGInfo(画素の最下位ビット)にも何も入っていない(RGBA だがアルファはすべて 255。2026-11-03 に実物 4 枚で確認)。NovelAI のステルス PNGInfo(`stealth_pngcomp`)への対応は見送り。NovelAI の画像は tEXt にも同じ情報があり、今のままで読めるため。GIF は先頭フレームのみ。TIFF は先頭ページのみ。TIFF の撮影情報(Exif)は未対応。HEIC は OS の機能(`HeifLoader`)次第(Windows は拡張機能、Linux は libheif のプラグインが要る)。Linux では、一覧からのドラッグ持ち出しができない(Avalonia 11.3 の制限)。
-- 見送り: 虫眼鏡(部分拡大)、サムネイルのグリッド表示(仮想化パネルが必要)。
+- 見送り: 虫眼鏡(部分拡大)。
 
 ## 現状と次にやること
 

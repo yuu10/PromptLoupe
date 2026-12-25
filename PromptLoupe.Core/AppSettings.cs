@@ -23,6 +23,12 @@ public sealed class AppSettings
     /// <summary>一覧のサムネイルの大きさ(ピクセル)。48 / 64 / 96。</summary>
     public int ThumbnailSize { get; set; } = 64;
 
+    /// <summary>中央に、画像1枚ではなく、サムネイルのグリッドを表示する。</summary>
+    public bool GridMode { get; set; } = false;
+
+    /// <summary>グリッド表示のサムネイルの大きさ(100〜320)。</summary>
+    public int GridThumbnailSize { get; set; } = 140;
+
     /// <summary>最小化している右パネルのカード("Prompt" / "Negative" / "Characters" / "Params" / "Exif")。</summary>
     public List<string> CollapsedSections { get; set; } = new();
 

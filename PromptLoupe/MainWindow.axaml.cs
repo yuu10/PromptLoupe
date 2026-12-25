@@ -100,6 +100,7 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragOverEvent, Window_DragOver);
         AddHandler(DragDrop.DropEvent, Window_Drop);
         SetupFileListDrag();
+        SetupGrid();
         Viewport.PointerWheelChanged += Viewport_PointerWheelChanged;
         Viewport.PointerPressed += Viewport_PointerPressed;
         Viewport.PointerMoved += Viewport_PointerMoved;
@@ -159,6 +160,7 @@ public partial class MainWindow : Window
 
         var focus = currentItem != null && shown.Contains(currentItem) ? currentItem : FileList.SelectedItem;
         if (focus != null) FileList.ScrollIntoView(focus);
+        SyncGridItems();
         UpdateCount();
     }
 
@@ -206,8 +208,16 @@ public partial class MainWindow : Window
     {
         if (Directory.Exists(path)) OpenFolder(path, null);
         else if (ArchivePath.IsArchiveFile(path)) OpenFolder(path, null); // 書庫はフォルダと同じように開く
-        else if (ArchivePath.TrySplit(path, out var archive, out _)) OpenFolder(archive, path); // 書庫の中の画像
-        else if (File.Exists(path)) OpenFolder(Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFullPath(path));
+        else if (ArchivePath.TrySplit(path, out var archive, out _)) // 書庫の中の画像
+        {
+            LeaveGridForImage();
+            OpenFolder(archive, path);
+        }
+        else if (File.Exists(path))
+        {
+            LeaveGridForImage();
+            OpenFolder(Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFullPath(path));
+        }
     }
 
     /// <summary>開けるフォルダか書庫か。</summary>
@@ -424,6 +434,7 @@ public partial class MainWindow : Window
         string text = total == 0 ? "" : count == total ? $"{total} 件" : $"{total} 件中 {count} 件を表示";
         if (total > 0 && selected > 1) text += $"  ・  {selected} 件を選択中";
         CountText.Text = text;
+        UpdateGridVisibility();
     }
 
     void FilterTarget_Changed(object? sender, RoutedEventArgs e)
@@ -459,6 +470,7 @@ public partial class MainWindow : Window
     async void FileList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (suppressSelection) return;
+        SyncGridSelection();
         UpdateCount();
 
         // 複数選択のときも、表示するのは1枚。新しく選んだ1枚を表示し、範囲選択や全選択では表示を変えない
@@ -486,6 +498,22 @@ public partial class MainWindow : Window
         }
         ShowMeta(item, meta);
 
+        if (gridMode)
+        {
+            // グリッド表示では、大きい画像は読まない(1枚表示に戻るときに読む)
+            if (imageItem != item) ReleaseImage();
+            Status.Text = $"{shown.IndexOf(item) + 1}/{shown.Count}   {item.Name}   {item.Size / 1024.0:N0} KB";
+            return;
+        }
+        await ShowImage(item, seq);
+    }
+
+    FileItem? imageItem; // 中央に出している(読み込みに失敗したものを含む)画像の項目
+
+    /// <summary>中央に画像を表示する。seq は loadSeq の値で、待っている間に別の画像が選ばれたら表示しない。</summary>
+    async Task ShowImage(FileItem item, int seq)
+    {
+        string path = item.Path;
         // 画像(前後の画像は先読みしておき、送ったときに待たずに出す)。
         // 送っている向きには 2 枚、逆向きには 1 枚(↓ で送っていれば 次・次の次・前)。近い順に先読みする
         int index = shown.IndexOf(item);
@@ -506,6 +534,7 @@ public partial class MainWindow : Window
             var bmp = await preloader.Get(path);
             if (seq != loadSeq) return; // 読んだ画像は先読みとして残る(要らなければ、次の Keep で捨てる)
             SetImage(bmp);
+            imageItem = item;
             EmptyPanel.IsVisible = false;
             ApplyViewMode();
             Status.Text = $"{index + 1}/{shown.Count}   {bmp.PixelSize.Width}×{bmp.PixelSize.Height}   {item.Size / 1024.0:N0} KB";
@@ -514,6 +543,7 @@ public partial class MainWindow : Window
         {
             if (seq != loadSeq) return;
             SetImage(null);
+            imageItem = item;
             EmptyPanel.IsVisible = true;
             // 表示できない理由(HEIC を読む OS の機能がない環境など)は、ステータスバーだとフォルダの読み込みの表示に上書きされるので、ここにも出す
             string hint = ImageLoader.UnsupportedHint(ex);
@@ -530,6 +560,7 @@ public partial class MainWindow : Window
     void SetImage(Bitmap? bmp)
     {
         Img.Source = bmp;
+        imageItem = null;
         UpdateZoomText();
     }
 
@@ -1167,6 +1198,12 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && mod == KeyModifiers.None && openedFromGrid && FocusManager?.GetFocusedElement() is not TextBox)
+        {
+            SetGridMode(true); // グリッドから開いた画像は、Esc でグリッドに戻る
+            e.Handled = true;
+            return;
+        }
         if (!isFullscreen && HandleNavigationKey(e)) // 戻る・進む・上へ・パスの入力
         {
             e.Handled = true;
@@ -1182,6 +1219,7 @@ public partial class MainWindow : Window
             if (!IsImageMoveKey(e.Key)) return;
             e.Handled = true; // 修飾キー付きでもツリーには渡さない
             if (mod != KeyModifiers.None) return;
+            if (MoveInGrid(e.Key)) return;
             if (e.Key == Key.Up) Move(-1);
             else if (e.Key == Key.Down) Move(1);
             else MoveByKey(e.Key);
@@ -1210,13 +1248,27 @@ public partial class MainWindow : Window
         // Shift / Ctrl / Alt を押しているときは、一覧の範囲選択などに任せる
         if (mod != KeyModifiers.None) return;
 
-        if (MoveByKey(e.Key))
+        bool inFileList = focused is Visual lv && (lv == FileList || FileList.IsVisualAncestorOf(lv));
+        bool inGridList = focused is Visual gv && (gv == GridList || GridList.IsVisualAncestorOf(gv));
+        if (gridMode && e.Key == Key.Enter && (inFileList || inGridList))
+        {
+            SetGridMode(false);
+            e.Handled = true;
+            return;
+        }
+        // ↑↓ でグリッドの行を移るのは、グリッドにいるときだけ(左の一覧や、並び替えの欄・メニューの ↑↓ は、そのまま使えるように)
+        bool gridKey = e.Key is not (Key.Up or Key.Down) || inGridList || focused == null;
+        if (gridKey && MoveInGrid(e.Key) || MoveByKey(e.Key))
         {
             e.Handled = true;
             return;
         }
         switch (e.Key)
         {
+            case Key.G:
+                SetGridMode(!gridMode); break;
+            case Key.F or Key.D1 or Key.NumPad1 when gridMode:
+                return; // 画像の表示方式のキーは、1枚表示のときだけ
             case Key.F:
                 SetFitMode(); break;
             case Key.D1:
