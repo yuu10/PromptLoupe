@@ -79,7 +79,7 @@ public partial class MainWindow
         ApplyPanes();
     }
 
-    // ───── ピン止めの切り替え(Ctrl+B / Ctrl+I・メニュー「表示」・ピン・画像の右下のボタン) ─────
+    // ───── ピン止めの切り替え(Ctrl+B / Ctrl+I・メニュー「表示」・パネルの中のピン・画像の右下のボタン) ─────
 
     void LeftPanel_Click(object? sender, RoutedEventArgs e) => ToggleLeftPanel();
     void InfoPanel_Click(object? sender, RoutedEventArgs e) => ToggleInfoPanel();
@@ -101,7 +101,7 @@ public partial class MainWindow
         settings.Save();
         KeepPaneWidth(p);
         p.Pinned = pinned;
-        // ポインターがパネルの上にあるとき(右のピンなど)に外したときは、ポインターが離れるまで出したままにする
+        // パネルの中のピンで外したときは、ポインターが離れるまで出したままにする
         p.Open = !pinned && p.Pane.IsPointerOver;
         p.Touched = false;
         p.Since = null;

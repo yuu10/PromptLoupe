@@ -218,6 +218,11 @@
             <Setter Property="Fill" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
             <Setter Property="RenderTransform" Value="none" />
         </Style>
+        <!-- 左の一覧の左上に重ねるときのピン(下のファイル名と混ざらないように、地の色を付ける) -->
+        <Style Selector="ToggleButton.pin.onlist /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
         <Style Selector="TreeViewItem">
             <Setter Property="MinHeight" Value="26" />
         </Style>
@@ -366,11 +371,7 @@
         <!-- ───── 並び替えと絞り込み(ウィンドウの右端まで伸ばす) ───── -->
         <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             <!-- 並び替え。左の一覧のすぐ上に置く(一覧とグリッドで共通。左のパネルを隠していても使える) -->
-            <StackPanel x:Name="SortBar" Orientation="Horizontal" Background="Transparent" Margin="-4,0,14,0">
-                <!-- 左のパネルのピン。パネルの中に置くとファイル名やサムネイルに重なるので、パネルの真上の左端に置く -->
-                <ToggleButton x:Name="LeftPin" Classes="pin" Margin="0,0,4,0" Click="LeftPanel_Click">
-                    <Path Width="12" Height="14" Stretch="None" Data="M 3,0.5 H 9 M 4,0.5 V 5.5 L 1.5,8.5 H 10.5 L 8,5.5 V 0.5 M 6,8.5 V 13.5" />
-                </ToggleButton>
+            <StackPanel x:Name="SortBar" Orientation="Horizontal" Background="Transparent" Margin="0,0,14,0">
                 <ComboBox x:Name="SortBox" Width="126" SelectedIndex="0" SelectionChanged="Sort_Changed"
                           ToolTip.Tip="並び替えの基準(一覧やグリッドの右クリックでも変えられます)">
                     <ComboBoxItem Content="ファイル名" Tag="Name" />
@@ -435,7 +436,7 @@
             <Border x:Name="LeftPane" Grid.Column="0" Classes="pane" ZIndex="10">
                 <Grid x:Name="LeftPanel" RowDefinitions="Auto,250,8,*">
                     <!-- フォルダツリーの見出し(クリックで最小化)。ツリーを出さないときは隠す -->
-                    <Grid x:Name="FolderTreeHeader" Grid.Row="0" Margin="10,2,6,4" MinHeight="28">
+                    <Grid x:Name="FolderTreeHeader" Grid.Row="0" Margin="36,2,6,4" MinHeight="28">
                         <Button x:Name="FolderTreeToggle" Classes="toggle" Click="FolderTree_Toggle" VerticalAlignment="Center"
                                 ToolTip.Tip="クリックで最小化 / 展開">
                             <StackPanel Orientation="Horizontal">
@@ -444,6 +445,11 @@
                             </StackPanel>
                         </Button>
                     </Grid>
+                    <!-- ピン。1行を使わないように、左上に重ねる(ツリーを出しているときは見出しの行の左、出していないときは一覧の左上) -->
+                    <ToggleButton x:Name="LeftPin" Grid.Row="0" Grid.RowSpan="4" ZIndex="1" Classes="pin" Click="LeftPanel_Click"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Path Width="12" Height="14" Stretch="None" Data="M 3,0.5 H 9 M 4,0.5 V 5.5 L 1.5,8.5 H 10.5 L 8,5.5 V 0.5 M 6,8.5 V 13.5" />
+                    </ToggleButton>
                     <Border x:Name="FolderTreeBox" Grid.Row="1" Margin="6,0,6,0" CornerRadius="6" ClipToBounds="True"
                             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
                         <TreeView x:Name="FolderTree" Background="Transparent" SelectionMode="Single"
