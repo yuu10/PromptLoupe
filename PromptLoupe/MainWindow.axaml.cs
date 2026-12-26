@@ -74,6 +74,9 @@ public partial class MainWindow : Window
         TgtCharacterNegative.IsChecked = settings.FilterCharacterNegative;
         TgtModel.IsChecked = settings.FilterModel;
         TgtSeed.IsChecked = settings.FilterSeed;
+        SortBox.SelectedItem = SortBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == settings.SortKey)
+                               ?? SortBox.Items[0];
+        DescBox.IsChecked = settings.SortDescending;
         FmReveal.Header = $"{PlatformShell.FileManagerName}で表示(_E)";
         TagStatsMenu.InputGesture = new KeyGesture(Key.T, CommandKey);
         FmDelete.InputGesture = OperatingSystem.IsMacOS() ? new KeyGesture(Key.Back, KeyModifiers.Meta) : new KeyGesture(Key.Delete);
@@ -137,6 +140,7 @@ public partial class MainWindow : Window
     /// </summary>
     void RefreshView()
     {
+        UpdateRequestTypes();
         var keep = FileList.SelectedItems?.OfType<FileItem>().ToList() ?? new List<FileItem>();
         var list = items.Where(FilterItem).ToList();
         list.Sort(new FileItemComparer(SortKey, DescBox.IsChecked == true));
@@ -367,6 +371,8 @@ public partial class MainWindow : Window
                 RefreshView();
                 NotifyTagStats();
                 Status.Text = note + CountSummary();
+                // メタデータを読むまで絞り込みに合う画像がなかったときは、ここで最初の画像を表示する
+                if (currentItem == null && shown.Count > 0) FileList.SelectedIndex = 0;
             });
         });
     }
@@ -388,7 +394,12 @@ public partial class MainWindow : Window
         bool desc = DescBox.IsChecked == true;
         DescBox.Content = desc ? "▼" : "▲";
         ToolTip.SetTip(DescBox, (desc ? "いまは降順" : "いまは昇順") + "(クリックで昇順 ▲ と降順 ▼ を切り替え)");
-        if (!initializing) RefreshView();
+        if (initializing) return;
+
+        settings.SortKey = SortKey;
+        settings.SortDescending = desc;
+        settings.Save();
+        RefreshView();
     }
 
     // ───── 右クリックメニューの「並び替え」(上の欄と同じものを動かす) ─────
@@ -437,8 +448,56 @@ public partial class MainWindow : Window
     // 検索対象の文字列も語も PromptText.Normalize 済み(小文字・_ はスペース・\ なし)なので、そのまま比べる
     static bool Has(string s, string term) => s.Contains(term, StringComparison.Ordinal);
 
+    // ───── リクエストタイプでの絞り込み ─────
+
+    /// <summary>リクエストタイプの選択肢。Type が null なら「すべて」。</summary>
+    sealed record RequestTypeOption(string? Type, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    string? requestType; // 選んでいるリクエストタイプ(null = すべて)。フォルダを移っても保つ
+    List<RequestTypeOption> requestTypeOptions = new();
+    bool updatingRequestTypes;
+
+    /// <summary>選択肢を、フォルダの画像にあるリクエストタイプに合わせる。選んでいるものは、0 枚になっても残す。</summary>
+    void UpdateRequestTypes()
+    {
+        var counts = items.Where(f => !string.IsNullOrEmpty(f.Meta?.RequestType))
+            .GroupBy(f => f.Meta!.RequestType!)
+            .ToDictionary(g => g.Key, g => g.Count());
+        if (requestType != null) counts.TryAdd(requestType, 0);
+
+        var options = new List<RequestTypeOption> { new(null, "リクエストタイプ: すべて") };
+        options.AddRange(counts.OrderBy(c => c.Key, StringComparer.Ordinal)
+            .Select(c => new RequestTypeOption(c.Key, $"{c.Key} ({c.Value})")));
+        RequestTypeBox.IsVisible = counts.Count > 0;
+        if (options.SequenceEqual(requestTypeOptions)) return;
+
+        requestTypeOptions = options;
+        updatingRequestTypes = true;
+        try
+        {
+            RequestTypeBox.ItemsSource = options;
+            RequestTypeBox.SelectedItem = options.First(o => o.Type == requestType);
+        }
+        finally
+        {
+            updatingRequestTypes = false;
+        }
+    }
+
+    void RequestType_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (updatingRequestTypes || RequestTypeBox.SelectedItem is not RequestTypeOption option) return;
+        requestType = option.Type;
+        RefreshView();
+        NotifyTagStats();
+    }
+
     bool FilterItem(FileItem f)
     {
+        if (requestType != null && f.Meta?.RequestType != requestType) return false;
         if (filterTerms.Length == 0) return true;
 
         foreach (var term in filterTerms)

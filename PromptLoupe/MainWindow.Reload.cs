@@ -186,6 +186,7 @@ public partial class MainWindow
         ThumbnailService.Forget(added.Select(f => f.Path)); // 前に同じ名前の画像があったときのサムネイルを使わない
         bool wasEmpty = items.Count == 0;
         items.AddRange(added);
+        UpdateRequestTypes();
         var visible = added.Where(FilterItem).ToList();
         var comparer = new FileItemComparer(SortKey, DescBox.IsChecked == true);
         suppressSelection = true;

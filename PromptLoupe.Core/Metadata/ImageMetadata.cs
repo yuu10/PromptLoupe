@@ -21,6 +21,9 @@ public sealed class ImageMetadata
     public string? Seed { get; set; }
     public string? Size { get; set; }
 
+    /// <summary>リクエストタイプ(NovelAI の request_type。例: "PromptGenerateRequest"、"Img2ImgRequest")。無ければ null。</summary>
+    public string? RequestType { get; set; }
+
     /// <summary>キャラクター別プロンプト(無ければ空)。</summary>
     public List<CharacterPrompt> Characters { get; } = new();
 

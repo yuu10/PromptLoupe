@@ -91,6 +91,20 @@ public class MetadataReaderTests
         Assert.Contains(m.Params, p => p.Key == "LoRA" && p.Value == "style.safetensors");
     }
 
+    [Theory]
+    [InlineData("\"request_type\": \"Img2ImgRequest\"", "Img2ImgRequest")]
+    [InlineData("\"steps\": 28", null)] // 古い画像などで、記録がないとき
+    public void Png_NovelAI_RequestType(string field, string? expected)
+    {
+        var png = TestImages.Png(
+            TestImages.TEXt("Software", "NovelAI"),
+            TestImages.TEXt("Comment", "{ \"prompt\": \"1girl\", \"uc\": \"lowres\", " + field + " }"));
+        var m = MetadataReader.Read(TestImages.Save(png, ".png"));
+
+        Assert.Equal(expected, m.RequestType);
+        Assert.Equal(expected == null ? 0 : 1, m.Params.Count(p => p.Key == "request_type" && p.Value == expected));
+    }
+
     [Fact]
     public void Png_NovelAI_V4_Characters()
     {

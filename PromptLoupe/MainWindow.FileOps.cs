@@ -344,6 +344,7 @@ public partial class MainWindow
             suppressSelection = false;
         }
 
+        UpdateRequestTypes();
         SyncGridSelection();
         currentItem = null;
         UpdateCount();
