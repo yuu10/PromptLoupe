@@ -218,11 +218,6 @@
             <Setter Property="Fill" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
             <Setter Property="RenderTransform" Value="none" />
         </Style>
-        <!-- 左の一覧の右上に重ねるときのピン(下のファイル名と混ざらないように、地の色を付ける) -->
-        <Style Selector="ToggleButton.pin.onlist /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
-            <Setter Property="CornerRadius" Value="6" />
-        </Style>
         <Style Selector="TreeViewItem">
             <Setter Property="MinHeight" Value="26" />
         </Style>
@@ -371,7 +366,11 @@
         <!-- ───── 並び替えと絞り込み(ウィンドウの右端まで伸ばす) ───── -->
         <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             <!-- 並び替え。左の一覧のすぐ上に置く(一覧とグリッドで共通。左のパネルを隠していても使える) -->
-            <StackPanel x:Name="SortBar" Orientation="Horizontal" Background="Transparent" Margin="0,0,14,0">
+            <StackPanel x:Name="SortBar" Orientation="Horizontal" Background="Transparent" Margin="-4,0,14,0">
+                <!-- 左のパネルのピン。パネルの中に置くとファイル名やサムネイルに重なるので、パネルの真上の左端に置く -->
+                <ToggleButton x:Name="LeftPin" Classes="pin" Margin="0,0,4,0" Click="LeftPanel_Click">
+                    <Path Width="12" Height="14" Stretch="None" Data="M 3,0.5 H 9 M 4,0.5 V 5.5 L 1.5,8.5 H 10.5 L 8,5.5 V 0.5 M 6,8.5 V 13.5" />
+                </ToggleButton>
                 <ComboBox x:Name="SortBox" Width="126" SelectedIndex="0" SelectionChanged="Sort_Changed"
                           ToolTip.Tip="並び替えの基準(一覧やグリッドの右クリックでも変えられます)">
                     <ComboBoxItem Content="ファイル名" Tag="Name" />
@@ -445,11 +444,6 @@
                             </StackPanel>
                         </Button>
                     </Grid>
-                    <!-- ピン。1行を使わないように、右上に重ねる(ツリーを出しているときは見出しの行、出していないときは一覧の右上) -->
-                    <ToggleButton x:Name="LeftPin" Grid.Row="0" Grid.RowSpan="4" ZIndex="1" Classes="pin" Click="LeftPanel_Click"
-                                  HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <Path Width="12" Height="14" Stretch="None" Data="M 3,0.5 H 9 M 4,0.5 V 5.5 L 1.5,8.5 H 10.5 L 8,5.5 V 0.5 M 6,8.5 V 13.5" />
-                    </ToggleButton>
                     <Border x:Name="FolderTreeBox" Grid.Row="1" Margin="6,0,6,0" CornerRadius="6" ClipToBounds="True"
                             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
                         <TreeView x:Name="FolderTree" Background="Transparent" SelectionMode="Single"

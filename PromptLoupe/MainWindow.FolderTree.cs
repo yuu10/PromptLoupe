@@ -430,10 +430,8 @@ public partial class MainWindow
     void ApplyFolderTreeLayout()
     {
         bool show = settings.ShowFolderTree;
-        // ツリーを出さないときは、見出しの行ごと隠して、ピンを一覧の右上に重ねる(右端のスクロールバーは避ける)
+        // ツリーを出さないときは、見出しの行ごと隠す
         FolderTreeHeader.IsVisible = show;
-        LeftPin.Classes.Set("onlist", !show);
-        LeftPin.Margin = show ? new Thickness(0, 4, 6, 0) : new Thickness(0, 4, 18, 0);
 
         bool collapsed = !show || settings.FolderTreeCollapsed;
         FolderTreeArrow.Text = collapsed ? "▸" : "▾";
