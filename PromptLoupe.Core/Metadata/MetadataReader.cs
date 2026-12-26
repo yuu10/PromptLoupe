@@ -319,6 +319,7 @@ public static class MetadataReader
             m.Seed = Str(r, "seed");
             m.Sampler = Str(r, "sampler");
             m.Scheduler = Str(r, "noise_schedule");
+            m.RequestType = Str(r, "request_type"); // 表示用の一覧には、下のループで元の名前のまま入る
             if (Str(r, "width") is { } w && Str(r, "height") is { } h) m.Size = $"{w}x{h}";
             if (raw.TryGetValue("Source", out var src)) m.Model = src;
 

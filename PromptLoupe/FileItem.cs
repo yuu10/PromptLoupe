@@ -54,7 +54,7 @@ public sealed class FileItem : INotifyPropertyChanged
         set
         {
             meta = value;
-            normPrompt = normNegative = normModel = normCharPrompts = normCharNegatives = normSeed = null;
+            normPrompt = normNegative = normModel = normCharPrompts = normCharNegatives = normSeed = normRequestType = null;
             promptTags = negativeTags = charTags = null;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Summary)));
         }
@@ -62,7 +62,7 @@ public sealed class FileItem : INotifyPropertyChanged
 
     // ───────── 絞り込み用の正規化済み文字列(初回の検索時に1度だけ作って保持する) ─────────
 
-    string? normName, normPrompt, normNegative, normModel, normCharPrompts, normCharNegatives, normSeed;
+    string? normName, normPrompt, normNegative, normModel, normCharPrompts, normCharNegatives, normSeed, normRequestType;
 
     /// <summary>シード値。絞り込みでは、部分一致ではなく全体が同じかで比べる。</summary>
     public string NormSeed => normSeed ??= PromptText.Normalize(Meta?.Seed).Trim();
@@ -71,6 +71,7 @@ public sealed class FileItem : INotifyPropertyChanged
     public string NormPrompt => normPrompt ??= PromptText.Normalize(Meta?.Prompt);
     public string NormNegative => normNegative ??= PromptText.Normalize(Meta?.NegativePrompt);
     public string NormModel => normModel ??= PromptText.Normalize(Meta?.Model);
+    public string NormRequestType => normRequestType ??= PromptText.Normalize(Meta?.RequestType);
 
     /// <summary>全キャラクターのプロンプトを改行でつないだもの(語がキャラクターをまたいで一致しないように)。</summary>
     public string NormCharPrompts => normCharPrompts ??=

@@ -27,7 +27,12 @@
                 <Grid Margin="0,2" ColumnDefinitions="104,*">
                     <TextBlock Text="{Binding Key}" Classes="muted" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Key}" VerticalAlignment="Top" />
-                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" IsVisible="{Binding !CanFilter}" />
+                    <!-- クリックで絞り込みに使える値(モデル名・シード値・リクエストタイプ)。文字の選択もできる -->
+                    <Border Grid.Column="1" Classes="chip plain" Margin="-9,-3,0,-2" HorizontalAlignment="Left" IsVisible="{Binding CanFilter}"
+                            ToolTip.Tip="クリックで絞り込みに追加(もう一度クリックで外す)。ドラッグで文字を選択できます">
+                        <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" Cursor="Hand" />
+                    </Border>
                 </Grid>
             </DataTemplate>
 
@@ -399,6 +404,7 @@
                             <CheckBox x:Name="TgtCharacterNegative" Content="キャラクター別ネガティブ" IsCheckedChanged="FilterTarget_Changed" />
                             <CheckBox x:Name="TgtModel" Content="モデル名" IsCheckedChanged="FilterTarget_Changed" />
                             <CheckBox x:Name="TgtSeed" Content="シード値(完全一致)" IsCheckedChanged="FilterTarget_Changed" />
+                            <CheckBox x:Name="TgtRequestType" Content="リクエストタイプ" IsCheckedChanged="FilterTarget_Changed" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>

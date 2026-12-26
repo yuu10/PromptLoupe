@@ -68,6 +68,12 @@ public sealed class AppSettings
     /// <summary>左パネルのフォルダツリーの高さ(ピクセル。一覧との境目をドラッグで変えられる)。</summary>
     public double FolderTreeHeight { get; set; } = 250;
 
+    /// <summary>画像の並び替えの基準。"Name" / "Modified" / "DateTaken" / "Size" / "Model" / "Sampler" / "Steps" / "Cfg"。</summary>
+    public string SortKey { get; set; } = "Name";
+
+    /// <summary>画像の並び替えの向き。true = 降順、false = 昇順。</summary>
+    public bool SortDescending { get; set; } = false;
+
     // 絞り込みの検索対象(既定はすべてON)
     public bool FilterFileName { get; set; } = true;
     public bool FilterPrompt { get; set; } = true;
@@ -76,6 +82,7 @@ public sealed class AppSettings
     public bool FilterCharacterNegative { get; set; } = true;
     public bool FilterModel { get; set; } = true;
     public bool FilterSeed { get; set; } = true;
+    public bool FilterRequestType { get; set; } = true;
 
     // タグの集計
     /// <summary>集計するプロンプト。"Prompt" / "Negative" / "Characters"。</summary>
