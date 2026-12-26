@@ -8,7 +8,8 @@ sha256=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
 name="apple-codesign-$version-x86_64-unknown-linux-musl"
 
 tmp="$(mktemp -d)"
-curl -sSfL -o "$tmp/rcodesign.tar.gz" \
+# ダウンロードは一時的に失敗することがある(403 など)ので、やり直す
+curl -sSfL --retry 5 --retry-delay 10 --retry-all-errors -o "$tmp/rcodesign.tar.gz" \
   "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F$version/$name.tar.gz"
 echo "$sha256  $tmp/rcodesign.tar.gz" | sha256sum -c -
 tar -xzf "$tmp/rcodesign.tar.gz" -C "$tmp"
