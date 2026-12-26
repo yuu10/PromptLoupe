@@ -90,6 +90,7 @@ public partial class MainWindow : Window
         FileList.ItemsSource = shown;
         ShowMeta(null, null);
         LoadSavedTagDictionary();
+        SetupSortMenu();
         SetupPathBar();
         SetupFolderTree();
         SetupPanes();
@@ -384,8 +385,39 @@ public partial class MainWindow : Window
     void ApplySort()
     {
         if (DescBox == null || FileList == null) return; // 画面を作っている途中
-        DescBox.Content = DescBox.IsChecked == true ? "▼ 降順" : "▲ 昇順";
+        bool desc = DescBox.IsChecked == true;
+        DescBox.Content = desc ? "▼" : "▲";
+        ToolTip.SetTip(DescBox, (desc ? "いまは降順" : "いまは昇順") + "(クリックで昇順 ▲ と降順 ▼ を切り替え)");
         if (!initializing) RefreshView();
+    }
+
+    // ───── 右クリックメニューの「並び替え」(上の欄と同じものを動かす) ─────
+
+    void SetupSortMenu()
+    {
+        ApplySort(); // ボタンの説明を付ける
+        MenuItem Add(string header, string group, Action apply)
+        {
+            var mi = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, GroupName = group };
+            mi.Click += (_, _) =>
+            {
+                apply();
+                FocusSelectedListItem(); // 一覧を作り直すので、フォーカスを選んでいる項目に戻す
+            };
+            FmSort.Items.Add(mi);
+            return mi;
+        }
+        var keys = SortBox.Items.OfType<ComboBoxItem>()
+            .Select(i => (Item: i, Menu: Add((string)i.Content!, "sortkey", () => SortBox.SelectedItem = i))).ToList();
+        FmSort.Items.Add(new Separator());
+        var asc = Add("▲ 昇順", "sortdir", () => DescBox.IsChecked = false);
+        var desc = Add("▼ 降順", "sortdir", () => DescBox.IsChecked = true);
+        FileMenu.Opening += (_, _) =>
+        {
+            foreach (var (item, menu) in keys) menu.IsChecked = SortBox.SelectedItem == item;
+            desc.IsChecked = DescBox.IsChecked == true;
+            asc.IsChecked = !desc.IsChecked;
+        };
     }
 
     // カンマ(, と 、)区切りの検索語。各語の前後の空白は除き、語の中のスペースはそのまま使う。
@@ -1050,7 +1082,7 @@ public partial class MainWindow : Window
         SetSubfolderDepth(depth);
     }
 
-    /// <summary>サブフォルダを読み込む深さを変える(メニューと、フォルダツリーの上の選択欄から)。</summary>
+    /// <summary>サブフォルダを読み込む深さを変える(メニューと、パスの欄の右の選択欄から)。</summary>
     void SetSubfolderDepth(int depth)
     {
         CheckOnly(SubfolderMenu, depth.ToString());

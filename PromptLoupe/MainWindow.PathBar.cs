@@ -24,6 +24,8 @@ public partial class MainWindow
     {
         PathBarMenu.IsChecked = settings.ShowPathBar;
         PathRow.IsVisible = settings.ShowPathBar;
+        SelectDepthBox();
+        suppressDepthChange = false;
         pathTree = new TreeState(PathTree);
         // ↑↓←→ は入力欄が先に処理してしまうので、トンネルで受ける
         PathEdit.AddHandler(KeyDownEvent, PathEdit_PreviewKeyDown, RoutingStrategies.Tunnel);
@@ -383,5 +385,25 @@ public partial class MainWindow
         settings.Save();
         EndPathEdit();
         if (!isFullscreen) PathRow.IsVisible = settings.ShowPathBar;
+    }
+
+    // ───── サブフォルダの読み込みの深さ(メニューと同じ設定) ─────
+
+    bool suppressDepthChange = true;
+
+    void SelectDepthBox()
+    {
+        bool prev = suppressDepthChange;
+        suppressDepthChange = true;
+        DepthBox.SelectedItem = DepthBox.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(i => i.Tag?.ToString() == settings.SubfolderDepth.ToString());
+        suppressDepthChange = prev;
+    }
+
+    void Depth_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (suppressDepthChange) return;
+        if (DepthBox.SelectedItem is ComboBoxItem { Tag: string tag } && int.TryParse(tag, out int depth))
+            SetSubfolderDepth(depth);
     }
 }
