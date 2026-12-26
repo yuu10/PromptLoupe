@@ -17,7 +17,11 @@ using PromptLoupe.Metadata;
 namespace PromptLoupe;
 
 /// <summary>パラメーターの1行(名前と値)。XAML のバインディング用。</summary>
-public sealed record KeyValue(string Key, string Value);
+/// <summary>右パネルの1行。Target は、値のクリックで絞り込みに使う検索対象("Model" / "Seed" / "RequestType")。使わない行は null。</summary>
+public sealed record KeyValue(string Key, string Value, string? Target = null)
+{
+    public bool CanFilter => Target != null;
+}
 
 public partial class MainWindow : Window
 {
@@ -74,6 +78,7 @@ public partial class MainWindow : Window
         TgtCharacterNegative.IsChecked = settings.FilterCharacterNegative;
         TgtModel.IsChecked = settings.FilterModel;
         TgtSeed.IsChecked = settings.FilterSeed;
+        TgtRequestType.IsChecked = settings.FilterRequestType;
         SortBox.SelectedItem = SortBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == settings.SortKey)
                                ?? SortBox.Items[0];
         DescBox.IsChecked = settings.SortDescending;
@@ -103,6 +108,7 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragOverEvent, Window_DragOver);
         AddHandler(DragDrop.DropEvent, Window_Drop);
         SetupFileListDrag();
+        ParamsBody.AddHandler(PointerReleasedEvent, ParamValue_Released, RoutingStrategies.Bubble, handledEventsToo: true); // 文字の選択の処理が済みにするので、それも受け取る
         SetupGrid();
         Viewport.PointerWheelChanged += Viewport_PointerWheelChanged;
         Viewport.PointerPressed += Viewport_PointerPressed;
@@ -140,7 +146,6 @@ public partial class MainWindow : Window
     /// </summary>
     void RefreshView()
     {
-        UpdateRequestTypes();
         var keep = FileList.SelectedItems?.OfType<FileItem>().ToList() ?? new List<FileItem>();
         var list = items.Where(FilterItem).ToList();
         list.Sort(new FileItemComparer(SortKey, DescBox.IsChecked == true));
@@ -448,56 +453,8 @@ public partial class MainWindow : Window
     // 検索対象の文字列も語も PromptText.Normalize 済み(小文字・_ はスペース・\ なし)なので、そのまま比べる
     static bool Has(string s, string term) => s.Contains(term, StringComparison.Ordinal);
 
-    // ───── リクエストタイプでの絞り込み ─────
-
-    /// <summary>リクエストタイプの選択肢。Type が null なら「すべて」。</summary>
-    sealed record RequestTypeOption(string? Type, string Label)
-    {
-        public override string ToString() => Label;
-    }
-
-    string? requestType; // 選んでいるリクエストタイプ(null = すべて)。フォルダを移っても保つ
-    List<RequestTypeOption> requestTypeOptions = new();
-    bool updatingRequestTypes;
-
-    /// <summary>選択肢を、フォルダの画像にあるリクエストタイプに合わせる。選んでいるものは、0 枚になっても残す。</summary>
-    void UpdateRequestTypes()
-    {
-        var counts = items.Where(f => !string.IsNullOrEmpty(f.Meta?.RequestType))
-            .GroupBy(f => f.Meta!.RequestType!)
-            .ToDictionary(g => g.Key, g => g.Count());
-        if (requestType != null) counts.TryAdd(requestType, 0);
-
-        var options = new List<RequestTypeOption> { new(null, "リクエストタイプ: すべて") };
-        options.AddRange(counts.OrderBy(c => c.Key, StringComparer.Ordinal)
-            .Select(c => new RequestTypeOption(c.Key, $"{c.Key} ({c.Value})")));
-        RequestTypeBox.IsVisible = counts.Count > 0;
-        if (options.SequenceEqual(requestTypeOptions)) return;
-
-        requestTypeOptions = options;
-        updatingRequestTypes = true;
-        try
-        {
-            RequestTypeBox.ItemsSource = options;
-            RequestTypeBox.SelectedItem = options.First(o => o.Type == requestType);
-        }
-        finally
-        {
-            updatingRequestTypes = false;
-        }
-    }
-
-    void RequestType_Changed(object? sender, SelectionChangedEventArgs e)
-    {
-        if (updatingRequestTypes || RequestTypeBox.SelectedItem is not RequestTypeOption option) return;
-        requestType = option.Type;
-        RefreshView();
-        NotifyTagStats();
-    }
-
     bool FilterItem(FileItem f)
     {
-        if (requestType != null && f.Meta?.RequestType != requestType) return false;
         if (filterTerms.Length == 0) return true;
 
         foreach (var term in filterTerms)
@@ -508,6 +465,7 @@ public partial class MainWindow : Window
                 (settings.FilterNegative && Has(f.NormNegative, term)) ||
                 (settings.FilterModel && Has(f.NormModel, term)) ||
                 (settings.FilterSeed && f.NormSeed == term) || // 数字の一部が別のシードに当たらないように、全体で比べる
+                (settings.FilterRequestType && Has(f.NormRequestType, term)) ||
                 (settings.FilterCharacters && Has(f.NormCharPrompts, term)) ||
                 (settings.FilterCharacterNegative && Has(f.NormCharNegatives, term));
             if (!hit) return false;
@@ -535,7 +493,7 @@ public partial class MainWindow : Window
         bool any = TgtFileName.IsChecked == true || TgtPrompt.IsChecked == true ||
                    TgtNegative.IsChecked == true || TgtCharacters.IsChecked == true ||
                    TgtCharacterNegative.IsChecked == true || TgtModel.IsChecked == true ||
-                   TgtSeed.IsChecked == true;
+                   TgtSeed.IsChecked == true || TgtRequestType.IsChecked == true;
         if (!any && sender is CheckBox cb)
         {
             cb.IsChecked = true;
@@ -549,6 +507,7 @@ public partial class MainWindow : Window
         settings.FilterCharacterNegative = TgtCharacterNegative.IsChecked == true;
         settings.FilterModel = TgtModel.IsChecked == true;
         settings.FilterSeed = TgtSeed.IsChecked == true;
+        settings.FilterRequestType = TgtRequestType.IsChecked == true;
         settings.Save();
 
         RefreshView();
@@ -696,7 +655,7 @@ public partial class MainWindow : Window
         NegativeCard.IsVisible = !string.IsNullOrWhiteSpace(m.NegativePrompt);
 
         // 主要なパラメーターと、その他に分ける
-        var main = m.Params.Where(kv => MainParamKeys.Contains(kv.Key)).Select(kv => new KeyValue(kv.Key, kv.Value)).ToList();
+        var main = m.Params.Where(kv => MainParamKeys.Contains(kv.Key)).Select(kv => new KeyValue(kv.Key, kv.Value, FilterTargetOf(m, kv.Key, kv.Value))).ToList();
         var other = m.Params.Where(kv => !MainParamKeys.Contains(kv.Key)).Select(kv => new KeyValue(kv.Key, kv.Value)).ToList();
         ParamsList.ItemsSource = main;
         OtherParamsList.ItemsSource = other;
@@ -716,8 +675,34 @@ public partial class MainWindow : Window
     static readonly HashSet<string> MainParamKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "Model", "Sampler", "Scheduler", "Schedule type", "Steps", "CFG scale", "Seed", "Size",
-        "Software", "Title", "Generation time", "LoRA"
+        "Software", "Title", "Generation time", "LoRA", "request_type"
     };
+
+    /// <summary>パラメーターの値が、クリックで絞り込みに使えるものなら、その検索対象。絞り込みで見る値(m の値)と同じときだけにする。</summary>
+    static string? FilterTargetOf(ImageMetadata m, string key, string value) => key switch
+    {
+        "Model" when value == m.Model => "Model",
+        "Seed" when value == m.Seed => "Seed",
+        "request_type" when value == m.RequestType => "RequestType",
+        _ => null
+    };
+
+    /// <summary>右パネルのモデル名・シード値・リクエストタイプのクリック。文字を選択するドラッグやダブルクリックでは、何もしない。</summary>
+    void ParamValue_Released(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left || e.Source is not Visual source) return;
+        var chip = source.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("chip"));
+        if (chip?.DataContext is not KeyValue { Target: { } target } row) return;
+        if (!new Rect(chip.Bounds.Size).Contains(e.GetPosition(chip))) return; // 押したまま外に出て離した
+        if (chip.Child is SelectableTextBlock { SelectionStart: var start, SelectionEnd: var end } && start != end) return;
+
+        // 値にカンマがあると、絞り込み欄では別々の語になる(すべてを含む画像に絞られるので、そのまま使える)
+        bool added = ToggleFilterTerms(SplitFilter(row.Value));
+        if (!added) return;
+        // 検索対象から外れていると一致しないので、チェックを入れる
+        var check = target switch { "Model" => TgtModel, "Seed" => TgtSeed, _ => TgtRequestType };
+        check.IsChecked = true;
+    }
 
     // ───────────────────── カードの最小化 / 展開 ─────────────────────
 
@@ -799,21 +784,35 @@ public partial class MainWindow : Window
     internal void ToggleFilterTag(string tag)
     {
         var clean = PromptText.CleanTag(tag);
-        if (clean.Length == 0) return;
-        var norm = PromptText.Normalize(clean).Trim();
+        if (clean.Length > 0) ToggleFilterTerms(new List<string> { clean });
+    }
 
-        var parts = (FilterBox.Text ?? "")
+    /// <summary>絞り込み欄の文字を、カンマで語に分ける。</summary>
+    static List<string> SplitFilter(string? text) =>
+        (text ?? "")
             .Split(new[] { ',', '、', '，' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p.Trim())
             .Where(p => p.Length > 0)
             .ToList();
 
-        int removed = parts.RemoveAll(p => PromptText.Normalize(p).Trim() == norm);
-        if (removed == 0) parts.Add(clean);
+    /// <summary>語を絞り込み欄に追加する。すべてがすでに入っていれば、外す。追加したら true。</summary>
+    bool ToggleFilterTerms(List<string> terms)
+    {
+        static string Norm(string s) => PromptText.Normalize(s).Trim();
+
+        var norms = terms.Select(Norm).Where(n => n.Length > 0).ToHashSet();
+        if (norms.Count == 0) return false;
+        var parts = SplitFilter(FilterBox.Text);
+        var present = parts.Select(Norm).ToHashSet();
+        bool add = !norms.IsSubsetOf(present);
+        if (add) parts.AddRange(terms.Where(t => !present.Contains(Norm(t))));
+        else parts.RemoveAll(p => norms.Contains(Norm(p)));
 
         FilterBox.Text = string.Join(", ", parts);
         FilterBox.CaretIndex = FilterBox.Text.Length;
-        Status.Text = removed == 0 ? $"絞り込みに追加: {clean}" : $"絞り込みから外しました: {clean}";
+        string label = string.Join(", ", terms);
+        Status.Text = add ? $"絞り込みに追加: {label}" : $"絞り込みから外しました: {label}";
+        return add;
     }
 
     /// <summary>キャラクター別プロンプト欄を作る(該当しない画像では非表示)。</summary>

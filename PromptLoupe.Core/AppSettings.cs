@@ -82,6 +82,7 @@ public sealed class AppSettings
     public bool FilterCharacterNegative { get; set; } = true;
     public bool FilterModel { get; set; } = true;
     public bool FilterSeed { get; set; } = true;
+    public bool FilterRequestType { get; set; } = true;
 
     // タグの集計
     /// <summary>集計するプロンプト。"Prompt" / "Negative" / "Characters"。</summary>

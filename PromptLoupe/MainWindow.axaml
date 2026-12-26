@@ -27,7 +27,12 @@
                 <Grid Margin="0,2" ColumnDefinitions="104,*">
                     <TextBlock Text="{Binding Key}" Classes="muted" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Key}" VerticalAlignment="Top" />
-                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" IsVisible="{Binding !CanFilter}" />
+                    <!-- クリックで絞り込みに使える値(モデル名・シード値・リクエストタイプ)。文字の選択もできる -->
+                    <Border Grid.Column="1" Classes="chip plain" Margin="-9,-3,0,-2" HorizontalAlignment="Left" IsVisible="{Binding CanFilter}"
+                            ToolTip.Tip="クリックで絞り込みに追加(もう一度クリックで外す)。ドラッグで文字を選択できます">
+                        <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" Cursor="Hand" />
+                    </Border>
                 </Grid>
             </DataTemplate>
 
@@ -369,7 +374,7 @@
         </Grid>
 
         <!-- ───── 並び替えと絞り込み(ウィンドウの右端まで伸ばす) ───── -->
-        <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+        <Grid x:Name="FilterRow" Grid.Row="2" Margin="10,6,10,6" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             <!-- 並び替え。左の一覧のすぐ上に置く(一覧とグリッドで共通。左のパネルを隠していても使える) -->
             <StackPanel x:Name="SortBar" Orientation="Horizontal" Background="Transparent" Margin="0,0,14,0">
                 <ComboBox x:Name="SortBox" Width="126" SelectedIndex="0" SelectionChanged="Sort_Changed"
@@ -399,24 +404,21 @@
                             <CheckBox x:Name="TgtCharacterNegative" Content="キャラクター別ネガティブ" IsCheckedChanged="FilterTarget_Changed" />
                             <CheckBox x:Name="TgtModel" Content="モデル名" IsCheckedChanged="FilterTarget_Changed" />
                             <CheckBox x:Name="TgtSeed" Content="シード値(完全一致)" IsCheckedChanged="FilterTarget_Changed" />
+                            <CheckBox x:Name="TgtRequestType" Content="リクエストタイプ" IsCheckedChanged="FilterTarget_Changed" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>
             </Button>
-            <!-- リクエストタイプ(NovelAI の request_type)。記録のある画像がフォルダにあるときだけ出す。中身はコードで作る -->
-            <ComboBox x:Name="RequestTypeBox" Grid.Column="2" Width="230" Margin="0,0,8,0" IsVisible="False"
-                      SelectionChanged="RequestType_Changed"
-                      ToolTip.Tip="リクエストタイプ(NovelAI の request_type)で絞り込み。かっこの中は、フォルダの中の枚数です" />
-            <TextBox x:Name="FilterBox" Grid.Column="3" Classes="clearButton"
+            <TextBox x:Name="FilterBox" Grid.Column="2" Classes="clearButton"
                      Watermark="語句をカンマ区切りで入力(例: blue hair, 1girl)"
                      ToolTip.Tip="語句をカンマ( , )で区切ると、すべてを含む画像だけを表示します(AND)。&#10;例: blue hair, 1girl&#10;スペースと _ は同じ扱いです(hatsune miku = hatsune_miku)。&#10;検索する項目は左の「検索対象」ボタンで変更できます。"
                      TextChanged="Filter_Changed" />
             <!-- グリッド表示の大きさ(グリッド表示のときだけ出す)と、切り替え -->
-            <Slider x:Name="GridSizeSlider" Grid.Column="4" Width="130" Margin="12,-10,2,-10" VerticalAlignment="Center"
+            <Slider x:Name="GridSizeSlider" Grid.Column="3" Width="130" Margin="12,-10,2,-10" VerticalAlignment="Center"
                     Minimum="100" Maximum="320" TickFrequency="20" IsSnapToTickEnabled="True" SmallChange="20" LargeChange="40"
                     IsVisible="False" ValueChanged="GridSize_Changed"
                     ToolTip.Tip="サムネイルの大きさ(グリッドの上で Ctrl+ホイールでも変えられます)" />
-            <ToggleButton x:Name="GridButton" Grid.Column="5" Margin="8,0,0,0" Click="Grid_Click"
+            <ToggleButton x:Name="GridButton" Grid.Column="4" Margin="8,0,0,0" Click="Grid_Click"
                           ToolTip.Tip="中央を、サムネイルのグリッドと画像1枚で切り替え(G)">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <Path Width="13" Height="13" VerticalAlignment="Center" Stretch="None"

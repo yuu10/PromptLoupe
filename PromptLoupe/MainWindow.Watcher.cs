@@ -153,7 +153,6 @@ public partial class MainWindow
                 {
                     suppressSelection = false;
                 }
-                UpdateRequestTypes();
                 SyncGridSelection();
                 UpdateCount();
                 NotifyTagStats();
